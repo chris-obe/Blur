@@ -50,3 +50,12 @@ Use Node 24. From the repository root run `npm run build` to install locked app 
 The browser suite covers landing request limits, deep links, Back, Escape, delayed screen settings, empty embeds, catalogue fallback and keyboard inspection of plotted systems at seven widths with examples open and closed. The database tests run against SQLite with simulated D1 parameter limits. These checks do not certify a live identity provider, database or object store.
 
 The owner upload and cache checks require a separate local signed-in fixture. Open a 40-photo album with an empty browser cache. Check for 40 thumbnail requests and zero full images. Reload and check for zero repeat image requests. Edit a title and add a file. Confirm only the private file was posted. Cancel Reload and navigation and verify the draft survives. Force a photo update failure midway through Save. Check the count of completed updates and retry the remaining changes. Album membership and settings commit together. Photo metadata writes commit individually before that transaction.
+
+## Delivery record
+
+B01–B12 shipped to the fork in the first batch ending at `eb22b02`. The [three independent reviews, decision record and final assessment](ux/README.md) cover B13 and the checks against each batch. GitHub Issues were disabled for the fork, so this document is the issue register.
+
+### Follow-up issues from verification
+
+14. **B14 · Dependency maintenance.** As a maintainer I want supported build and routing dependencies so that local development and user navigation remain reliable. Review npm and Bun resolutions, handle compatible updates separately from major migrations and compare the audit reports. Recheck the Pages build, local admin proxy, metadata grid, login redirects and unsaved-change guards.
+15. **B15 · Entry cost.** As a visitor I want a small download on the first visit. Profile the entry dependencies, isolate heavy route-only code and compare compressed bytes with the initial 236.44 kB baseline. Preserve the reliable landing handoff, deferred catalogue and first-page gallery timings.
