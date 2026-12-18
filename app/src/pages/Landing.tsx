@@ -1,9 +1,10 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth0 } from '@auth0/auth0-react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Aperture, ArrowRight, GitCompare, Images, PlayCircle, SquareStack } from 'lucide-react';
-import { usePublicGalleryPhotos } from '../hooks/usePublicGalleryPhotos';
+import { Aperture, ArrowRight, GitCompare, Images, SquareStack } from 'lucide-react';
+import { useLandingPhotos } from '../hooks/useLandingPhotos';
+import { useFeatureFlags } from '../store/FeatureFlagsProvider';
 import { formatLabel } from '../lib/categories';
 import { thumbSrc } from '../lib/imageSrc';
 import { getLastRoute, getRememberedName, hasVisited } from '../lib/lastRoute';
@@ -12,7 +13,6 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Button } from '../components/ui/Button';
 import { ThemeToggle } from '../components/shell/ThemeToggle';
 import { UserMenu } from '../components/shell/UserMenu';
-import { VideoModal } from '../components/landing/VideoModal';
 
 type Audience = 'new' | 'returning' | 'signed-in';
 
@@ -21,6 +21,7 @@ const JOBS = [
     icon: Images,
     title: 'A reference gallery',
     body: 'Every photograph carries its real camera, lens, format, aperture, shutter, and ISO — not a stripped JPEG.',
+    flag: 'gallery',
     to: '/gallery',
     cta: 'Open the gallery',
   },
@@ -28,6 +29,7 @@ const JOBS = [
     icon: GitCompare,
     title: 'Compare the look',
     body: 'Line up any two systems and watch field of view and background blur converge — or pull apart.',
+    flag: 'compare',
     to: '/compare',
     cta: 'Compare systems',
   },
@@ -35,6 +37,7 @@ const JOBS = [
     icon: Aperture,
     title: 'Know your kit',
     body: 'Save your bodies and lenses and get a straight verdict: can they already make this look, or not?',
+    flag: 'kit',
     to: '/kit',
     cta: 'Build your kit',
   },
@@ -42,10 +45,11 @@ const JOBS = [
     icon: SquareStack,
     title: 'Embed anywhere',
     body: 'Drop optics-aware photo frames into a post — the image, its settings, and a path back into blur.',
+    flag: 'settings',
     to: '/settings',
     cta: 'See embeds',
   },
-];
+] as const;
 
 const STEPS = [
   { n: '01', title: 'Open a photograph', body: 'See the optics the frame was actually made with.' },
@@ -74,8 +78,11 @@ export function Landing() {
   useDocumentTitle(['blur']);
   const navigate = useNavigate();
   const { isAuthenticated, user, loginWithRedirect } = useAuth0();
-  const { photos } = usePublicGalleryPhotos();
-  const [videoOpen, setVideoOpen] = useState(false);
+  const { isEnabled, ready, loading, refresh } = useFeatureFlags();
+  const galleryEnabled = isEnabled('gallery');
+  const compareEnabled = isEnabled('compare');
+  const { data: strip = [], isPending } = useLandingPhotos(galleryEnabled);
+  const jobs = JOBS.filter((job) => isEnabled(job.flag));
 
   const audience: Audience = isAuthenticated
     ? 'signed-in'
@@ -84,11 +91,19 @@ export function Landing() {
       : 'new';
   const name = user?.name ?? user?.nickname ?? getRememberedName() ?? null;
 
-  const heroPhoto = photos[0] ?? null;
-  const strip = useMemo(() => photos.slice(0, 8), [photos]);
+  const heroPhoto = strip[0] ?? null;
 
   const signIn = () => loginWithRedirect({ appState: { returnTo: getLastRoute() } });
-  const openDemo = () => setVideoOpen(true);
+  const browse = galleryEnabled && (
+    <Button variant={audience === 'new' ? 'solid' : 'ghost'} onClick={() => navigate('/gallery')}>
+      Browse the gallery <ArrowRight size={15} strokeWidth={1.6} />
+    </Button>
+  );
+  const compare = compareEnabled && (
+    <Button variant={galleryEnabled ? 'ghost' : 'solid'} onClick={() => navigate('/compare')}>
+      Compare systems
+    </Button>
+  );
 
   return (
     <div className="min-h-[100dvh] bg-bg text-fg">
@@ -112,7 +127,7 @@ export function Landing() {
           </h1>
           <p className="mt-5 max-w-md text-base leading-relaxed text-muted">
             {audience === 'returning'
-              ? 'Sign in to pick up your albums, kit, and saved comparisons — or keep browsing the public gallery.'
+              ? 'Sign in to manage your albums. Your kit stays in this browser.'
               : 'See a photograph’s real optics, then find the focal length and aperture that recreate its look on another camera, film stock, or phone.'}
           </p>
 
@@ -127,24 +142,14 @@ export function Landing() {
                 Sign in
                 <ArrowRight size={15} strokeWidth={1.6} />
               </Button>
-            ) : (
-              <Button variant="solid" onClick={() => navigate('/gallery')}>
-                Browse the gallery
-                <ArrowRight size={15} strokeWidth={1.6} />
-              </Button>
-            )}
-            {audience === 'returning' ? (
-              <Button onClick={() => navigate('/gallery')}>Browse the gallery</Button>
-            ) : (
-              <Button onClick={openDemo}>
-                <PlayCircle size={15} strokeWidth={1.6} />
-                View demo
-              </Button>
-            )}
+            ) : null}
+            {browse}
+            {compare}
+            {!ready && !loading && <Button onClick={() => void refresh()}>Retry loading tools</Button>}
           </div>
         </div>
 
-        <HeroVisual photo={heroPhoto} />
+        {(heroPhoto || (galleryEnabled && isPending)) && <HeroVisual photo={heroPhoto} />}
       </section>
 
       {/* The question */}
@@ -168,7 +173,7 @@ export function Landing() {
       <section className="border-t border-line">
         <div className="mx-auto max-w-[1400px] px-6 py-20 lg:py-28">
           <div className="grid gap-px border border-line bg-line sm:grid-cols-2">
-            {JOBS.map((job, i) => (
+            {jobs.map((job, i) => (
               <Reveal key={job.title} delay={i * 0.05}>
                 <Link
                   to={job.to}
@@ -202,9 +207,9 @@ export function Landing() {
               {strip.map((photo, i) => (
                 <Reveal key={photo.id} delay={i * 0.03}>
                   <Link
-                    to="/gallery"
+                    to={`/gallery/photo/${encodeURIComponent(photo.id)}`}
                     className="group block aspect-square overflow-hidden border border-line bg-faint"
-                    aria-label={`Open the gallery — ${photo.title}`}
+                    aria-label={`Open photo, ${photo.title}`}
                   >
                     <img
                       src={thumbSrc(photo.src)}
@@ -262,14 +267,8 @@ export function Landing() {
             </h2>
           </Reveal>
           <Reveal delay={0.08} className="flex flex-wrap items-center gap-3">
-            <Button variant="solid" onClick={() => navigate('/gallery')}>
-              Browse the gallery
-              <ArrowRight size={15} strokeWidth={1.6} />
-            </Button>
-            <Button onClick={openDemo}>
-              <PlayCircle size={15} strokeWidth={1.6} />
-              View demo
-            </Button>
+            {browse}
+            {compare}
           </Reveal>
         </div>
       </section>
@@ -281,7 +280,6 @@ export function Landing() {
         </div>
       </footer>
 
-      {videoOpen && <VideoModal onClose={() => setVideoOpen(false)} />}
     </div>
   );
 }
@@ -309,26 +307,28 @@ function HeroVisual({ photo }: { photo: GalleryItem | null }) {
     );
   }
   return (
-    <motion.div
-      initial={reduce ? false : { opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-      className="w-full border border-line bg-faint"
-    >
-      <div className="aspect-[4/5] w-full overflow-hidden sm:aspect-[3/2] lg:aspect-[4/5]">
-        <img src={thumbSrc(photo.src)} alt={photo.title} className="h-full w-full object-cover" />
-      </div>
-      <div className="flex items-baseline justify-between gap-3 border-t border-line px-4 py-3">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-bold">{photo.title}</div>
-          <div className="label mt-1 truncate">
-            {photo.camera} · {photo.lens}
+    <Link to={`/gallery/photo/${encodeURIComponent(photo.id)}`} aria-label={`Open photo, ${photo.title}`}>
+      <motion.div
+        initial={reduce ? false : { opacity: 0, scale: 0.98 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+        className="w-full border border-line bg-faint"
+      >
+        <div className="aspect-[4/5] w-full overflow-hidden sm:aspect-[3/2] lg:aspect-[4/5]">
+          <img src={thumbSrc(photo.src)} alt={photo.title} className="h-full w-full object-cover" />
+        </div>
+        <div className="flex items-baseline justify-between gap-3 border-t border-line px-4 py-3">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold">{photo.title}</div>
+            <div className="label mt-1 truncate">
+              {photo.camera} · {photo.lens}
+            </div>
+          </div>
+          <div className="label shrink-0 text-right">
+            {formatLabel(photo.formatId)} · {Math.round(photo.focal)}mm · ƒ/{photo.aperture}
           </div>
         </div>
-        <div className="label shrink-0 text-right">
-          {formatLabel(photo.formatId)} · {Math.round(photo.focal)}mm · ƒ/{photo.aperture}
-        </div>
-      </div>
-    </motion.div>
+      </motion.div>
+    </Link>
   );
 }

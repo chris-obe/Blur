@@ -97,6 +97,7 @@ function adminHeaders(accessToken?: string, body = false): Headers {
 
 export async function getPublicFeatureFlags(): Promise<FeatureFlagMap> {
   const response = await fetch('/api/feature-flags', {
+    signal: AbortSignal.timeout(10_000),
     headers: { accept: 'application/json' },
   });
   const data = await readJson<PublicFeatureFlagsResponse>(response);

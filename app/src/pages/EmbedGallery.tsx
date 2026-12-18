@@ -33,6 +33,10 @@ export function EmbedGallery({ mode }: { mode: 'album' | 'set' }) {
     ? active.error instanceof Error ? active.error.message : 'Embed failed to load'
     : null;
 
+  if (mode === 'set' && !ids.split(',').some((id) => id.trim())) {
+    return <p role="alert" className="p-4 text-sm text-fg">This embed has no photos. Choose photos in blur and copy the embed code again.</p>;
+  }
+
   if (error) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-bg p-4 text-fg">

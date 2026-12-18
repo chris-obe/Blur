@@ -16,6 +16,7 @@ import { Dropdown } from '../ui/Dropdown';
 import { Tooltip } from '../ui/Tooltip';
 
 interface Props {
+  children: React.ReactNode;
   width: number;
   onChange: (w: number) => void;
   focusM: number | null;
@@ -39,6 +40,7 @@ const sliderToBackgroundDist = (t: number) => 10 ** (BG_L_MIN + (t / 1000) * (BG
 const backgroundDistToSlider = (d: number) => Math.round(((Math.log10(d) - BG_L_MIN) / (BG_L_MAX - BG_L_MIN)) * 1000);
 
 export function SubjectControl({
+  children,
   width,
   onChange,
   focusM,
@@ -60,7 +62,7 @@ export function SubjectControl({
   const enableFixedDistance = () => onFocusChange(sliderDist);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="compare-tools relative flex flex-wrap items-center gap-2">
       <Dropdown
         align="left"
         className="w-72"
@@ -171,7 +173,7 @@ export function SubjectControl({
       </Dropdown>
 
       {manual ? (
-        <Tooltip tip="compareFixedDistance" side="bottom" align="start">
+        <Tooltip tip="compareFixedDistance" side="bottom" align="start" className="w-full">
           <div className="flex h-9 min-w-[min(100%,22rem)] flex-1 items-center gap-2 border border-line px-2.5">
             <MoveHorizontal size={14} strokeWidth={1.6} className="shrink-0 text-muted" />
             <input
@@ -181,6 +183,7 @@ export function SubjectControl({
               value={distToSlider(sliderDist)}
               onChange={(e) => onFocusChange(sliderToDist(Number(e.target.value)))}
               aria-label="Fixed camera-to-subject distance"
+              aria-valuetext={fmtDist(sliderDist)}
               className="h-1 min-w-0 flex-1 cursor-pointer appearance-none bg-line"
               style={{ accentColor: 'var(--fg)' }}
             />
@@ -197,7 +200,7 @@ export function SubjectControl({
           </div>
         </Tooltip>
       ) : (
-        <div className="flex h-9 min-w-0 flex-1 items-center gap-3 overflow-hidden border border-line px-2.5 text-xs">
+        <div className="hidden h-9 min-w-36 md:flex flex-1 items-center gap-3 border border-line px-2.5 text-xs">
           <Tooltip tip="compareStandSummary" side="bottom" align="start">
             <span className="min-w-0 truncate text-muted">
               <CameraToSubjectGlyph presetId={selectedPreset?.id} distanceLabel="per system" />
@@ -210,6 +213,7 @@ export function SubjectControl({
         onChange={onBackgroundRangeChange}
         onReset={onBackgroundRangeReset}
       />
+      {children}
     </div>
   );
 }
@@ -307,6 +311,7 @@ function BackgroundRangeRow({
         value={backgroundDistToSlider(valueM)}
         onChange={(event) => onChange(sliderToBackgroundDist(Number(event.target.value)))}
         aria-label={ariaLabel}
+        aria-valuetext={formatBackgroundDistance(valueM)}
         className="h-1 min-w-0 cursor-pointer appearance-none bg-line"
         style={{ accentColor: 'var(--fg)' }}
       />

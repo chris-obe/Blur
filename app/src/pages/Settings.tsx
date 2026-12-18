@@ -1,3 +1,4 @@
+import { confirmAlbumExit } from '../components/albums/albumExit';
 import { useEffect, useState } from 'react';
 import { useAuth0 } from '@auth0/auth0-react';
 import { Code2, FolderOpen, Heart, ImagePlus, Palette, RefreshCw, Save, Shield, User } from 'lucide-react';
@@ -47,7 +48,7 @@ export function Settings() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSection(item.id)}
+                onClick={() => { if (item.id !== section && confirmAlbumExit()) setSection(item.id); }}
                 className={[
                   'shrink-0 border px-3 py-2 text-left text-xs uppercase tracking-wide transition-colors',
                   section === item.id

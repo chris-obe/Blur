@@ -2,7 +2,6 @@ import { createContext, useContext, useCallback, useEffect, useState, type React
 import type { Kit, OwnedCamera, OwnedLens } from '../lib/types';
 import type { Camera, CatalogLens } from '../lib/gear';
 import { newId } from '../lib/id';
-import { KIT_SEED } from '../data/kit.seed';
 
 interface KitContextValue {
   cameras: OwnedCamera[];
@@ -29,7 +28,7 @@ function loadKit(): Kit {
   } catch {
     /* ignore */
   }
-  return KIT_SEED;
+  return { cameras: [], lenses: [] };
 }
 
 export function ownedLensFromCatalog(l: CatalogLens, mount: string): OwnedLens {

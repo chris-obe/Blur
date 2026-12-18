@@ -1,3 +1,5 @@
+import { useAuth0 } from '@auth0/auth0-react';
+import { useClearCachedAccountImagesOnOwnerChange } from './lib/accountImageCache';
 import { Suspense, lazy, type ReactNode } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { AppShell } from './components/shell/AppShell';
@@ -33,6 +35,8 @@ function Deferred({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  const { user } = useAuth0();
+  useClearCachedAccountImagesOnOwnerChange(user?.sub ?? null);
   return (
     <Routes>
       <Route path="/" element={<RootGate />} />

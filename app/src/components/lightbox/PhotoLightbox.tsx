@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, animate, motion } from 'framer-motion';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, animate, motion, useReducedMotion } from 'framer-motion';
+import { useModalDialog } from '../../hooks/useModalDialog';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 export interface PhotoLightboxEntry {
@@ -50,6 +51,8 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
 }: Props<T>) {
   const [dir, setDir] = useState(0);
   const current = entries[index];
+  const dialog = useModalDialog(!!current);
+  const reduce = useReducedMotion();
   const many = entries.length > 1;
 
   const frameRef = useRef<HTMLDivElement>(null);
@@ -71,6 +74,7 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
+    if (reduce) return;
     if (backdropRef.current) animate(backdropRef.current, { opacity: [0, 1] }, { duration: FADE_DURATION, ease: LIGHTBOX_EASE });
     if (panelRef.current) animate(panelRef.current, { opacity: [0, 1], x: [18, 0] }, { duration: PANEL_DURATION, ease: LIGHTBOX_EASE });
     if (!frame) return;
@@ -92,6 +96,7 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
   const doClose = useCallback(() => {
     if (closingRef.current) return;
     closingRef.current = true;
+    if (reduce) { onClose(); return; }
     const frame = frameRef.current;
     if (backdropRef.current) animate(backdropRef.current, { opacity: 0 }, { duration: FADE_DURATION, ease: LIGHTBOX_EASE });
     if (panelRef.current) animate(panelRef.current, { opacity: 0, x: 18 }, { duration: 0.18, ease: LIGHTBOX_EASE });
@@ -104,28 +109,29 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
     } else {
       onClose();
     }
-  }, [getAnchorRect, onClose]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') doClose();
-      else if (event.key === 'ArrowRight' && many) go(1);
-      else if (event.key === 'ArrowLeft' && many) go(-1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [go, many, doClose]);
+  }, [getAnchorRect, onClose, reduce]);
 
   if (!current) return null;
 
   const imageClassName = 'h-full w-full object-contain p-2';
 
   return (
-    <>
+    <dialog
+      ref={dialog}
+      aria-label={current.title || 'Photo viewer'}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-fg backdrop:bg-transparent"
+      onCancel={(event) => { event.preventDefault(); doClose(); }}
+      onKeyDown={(event) => {
+        if (!many || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+        if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable], [role="combobox"]')) return;
+        if (event.key === 'ArrowRight') go(1);
+        if (event.key === 'ArrowLeft') go(-1);
+      }}
+    >
       <div
         ref={backdropRef}
         className="fixed inset-0 z-40 bg-bg/90 backdrop-blur-sm"
-        style={{ opacity: 0 }}
+        style={{ opacity: reduce ? 1 : 0 }}
         onClick={doClose}
       />
 
@@ -150,7 +156,7 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
                 initial="enter"
                 animate="center"
                 exit="exit"
-                transition={{ duration: 0.24, ease: LIGHTBOX_EASE }}
+                transition={{ duration: reduce ? 0 : 0.24, ease: LIGHTBOX_EASE }}
                 className="absolute inset-0"
               >
                 {renderImage ? (
@@ -171,14 +177,14 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
 
         <div
           ref={panelRef}
-          style={{ opacity: 0 }}
+          style={{ opacity: reduce ? 1 : 0 }}
           className="pointer-events-auto flex max-h-[46vh] w-full shrink-0 flex-col border-t border-line bg-surface md:max-h-none md:w-[400px] md:border-l md:border-t-0 xl:w-[420px]"
         >
           <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-5">
-            <span className="label tabular-nums">
+            <span aria-live="polite" className="label tabular-nums">
               {index + 1} / {entries.length}
             </span>
-            <button type="button" onClick={doClose} aria-label="Close">
+            <button type="button" className="grid h-11 w-11 place-items-center lg:h-9 lg:w-9" onClick={doClose} aria-label="Close">
               <X size={16} strokeWidth={1.5} />
             </button>
           </div>
@@ -187,7 +193,7 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
           </div>
         </div>
       </div>
-    </>
+    </dialog>
   );
 }
 

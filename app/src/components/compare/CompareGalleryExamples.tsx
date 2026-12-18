@@ -1,3 +1,4 @@
+import { thumbSrc } from '../../lib/imageSrc';
 import { ExternalLink, Image, Images, RefreshCw, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -42,7 +43,7 @@ export function CompareGalleryExamples({
   const selectedPreset = examples.selectedPresetId ? subjectPresetById(examples.selectedPresetId) : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex min-h-0 flex-col lg:absolute lg:inset-0">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <div className="label mb-1">Gallery examples</div>
@@ -135,6 +136,7 @@ function SubjectPresetRail({ value, onChange }: { value: number; onChange: (widt
         value={selectedIndex}
         onChange={(event) => onChange(SUBJECT_DISTANCE_PRESETS[Number(event.target.value)].widthM)}
         aria-label="Gallery example subject preset"
+        aria-valuetext={selected?.label ?? `${value} m`}
         className="h-1 w-full cursor-pointer appearance-none bg-line"
         style={{ accentColor: 'var(--fg)' }}
       />
@@ -148,6 +150,7 @@ function SubjectPresetRail({ value, onChange }: { value: number; onChange: (widt
               'min-w-0 border px-1.5 py-1.5 text-[10px] uppercase tracking-wide transition-colors',
               preset.id === selected?.id ? 'border-fg bg-fg text-bg' : 'border-line hover:border-line-strong',
             ].join(' ')}
+            aria-pressed={preset.id === selected?.id}
             title={preset.label}
           >
             <SubjectPresetGlyph presetId={preset.id} size={14} className="mx-auto" />
@@ -187,13 +190,13 @@ function ExampleGroup({
                 );
               })}
             </div>
-            <h3 className="mt-2 truncate text-sm font-bold">{title}</h3>
-            <div className="label mt-1 truncate">{specs}</div>
+            <h3 className="mt-2 break-words text-sm font-bold">{title}</h3>
+            <div className="mt-1 break-words text-xs text-muted">{specs}</div>
           </div>
           <div className="label shrink-0">{group.matches.length} photos</div>
         </div>
         {group.systems.length > 1 && (
-          <div className="label truncate">
+          <div className="break-words text-xs text-muted">
             {group.systems.map((item) => systemLabel(item.system)).join(' · ')}
           </div>
         )}
@@ -211,15 +214,15 @@ function ExampleGroup({
               className="grid w-full grid-cols-[5.5rem_minmax(0,1fr)] gap-3 px-3 py-3 text-left transition-colors hover:bg-faint"
             >
               <div className="aspect-square overflow-hidden bg-faint">
-                <img src={match.photo.src} alt={match.photo.title} loading="lazy" className="h-full w-full object-cover grayscale" />
+                <img src={thumbSrc(match.photo.src)} alt={match.photo.title} loading="lazy" className="h-full w-full object-cover grayscale" />
               </div>
               <div className="min-w-0">
                 <div className="mb-2 flex items-center gap-2">
                   <MatchBadge verdict={match.score.verdict} score={match.score.score} />
                   <ExternalLink size={12} strokeWidth={1.5} className="shrink-0 text-muted" />
                 </div>
-                <div className="truncate text-xs font-bold">{match.photo.title}</div>
-                <div className="label mt-1 truncate">{match.photo.camera} · {match.photo.lens}</div>
+                <div className="break-words text-xs font-bold">{match.photo.title}</div>
+                <div className="mt-1 break-words text-xs text-muted">{match.photo.camera} · {match.photo.lens}</div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <MiniMetric value={`${Math.round(match.photo.focal)}mm`} />
                   <MiniMetric value={`ƒ/${round1(match.photo.aperture)}`} />
@@ -259,13 +262,13 @@ export function CompareGalleryExamplesToggle({
   onToggle,
 }: {
   open: boolean;
-  onToggle: () => void;
+  onToggle: (button: HTMLButtonElement) => void;
 }) {
   return (
     <Tooltip tip="compareExamples" side="bottom" align="end">
-      <Button type="button" variant={open ? 'solid' : 'ghost'} onClick={onToggle} aria-pressed={open} className="h-9 px-2.5">
+      <Button type="button" variant={open ? 'solid' : 'ghost'} onClick={(event) => onToggle(event.currentTarget)} aria-label="Gallery examples" aria-pressed={open} className="h-9 px-2.5">
         <Image size={14} strokeWidth={1.5} />
-        <span className="hidden sm:inline">Examples</span>
+        Examples
       </Button>
     </Tooltip>
   );

@@ -30,7 +30,6 @@ import {
   type GalleryAlbumPhotoVisibility,
   type EmbedTemplate,
   type GalleryAlbum,
-  type GalleryAlbumStatus,
 } from '../../lib/galleryApi';
 import {
   missingThumbnailPhotos,
@@ -63,6 +62,7 @@ import { Modal } from '../ui/Modal';
 import { AccountLightboxInfo } from './AccountLightboxInfo';
 import { AccountPhotoImage } from './AccountPhotoImage';
 import { ActionIconButton, AlbumActionBar, SelectionPill } from './AlbumActionBar';
+import { confirmAlbumExit, useAlbumExit } from './albumExit';
 import { AlbumCard } from './AlbumCard';
 import { AlbumDetailRail } from './AlbumDetailRail';
 import { AlbumDropZone, UploadProgress } from './AlbumDropZone';
@@ -76,7 +76,6 @@ import {
   albumPayload,
   albumPhotoView,
   draftFromAlbum,
-  draftFromPhoto,
   mergePhotos,
   photoDraftChanged,
   photoUpdatePayload,
@@ -89,7 +88,6 @@ import {
   type AlbumDisplayPreferences,
   type AlbumDraft,
   type AlbumEditSurface,
-  type AlbumMutation,
   type AlbumPhotoView,
   type PhotoDraft,
 } from './albumModel';
@@ -112,7 +110,12 @@ interface PublicGallerySubmissionRequest {
   label: string;
 }
 
-export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
+export function AccountAlbumsManager(props: Props) {
+  const { user, isAuthenticated } = useAuth0();
+  return <OwnerAlbums key={isAuthenticated ? user?.sub : 'signed-out'} {...props} />;
+}
+
+function OwnerAlbums({ mode, routeAlbumSlug }: Props) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { getAccessTokenSilently, isAuthenticated, loginWithRedirect, user } = useAuth0();
@@ -180,12 +183,31 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
   const missingAccountThumbnails = useMemo(() => missingThumbnailPhotos(photos), [photos]);
   const embedReady = !!embedTemplate;
 
-  usePruneCachedAccountImages(ownerKey, photos);
+  const [libraryLoaded, setLibraryLoaded] = useState(false);
+  const [savedSlug, setSavedSlug] = useState<string | null>(null);
+  const dirty = useMemo(() => {
+    const baseline = selectedAlbum ? draftFromAlbum(selectedAlbum) : EMPTY_ALBUM;
+    return JSON.stringify(albumDraft) !== JSON.stringify(baseline)
+      || albumPhotos.some((photo) => photoDrafts[photo.id] && photoDraftChanged(photo, photoDrafts[photo.id]));
+  }, [albumDraft, albumPhotos, photoDrafts, selectedAlbum]);
+  useAlbumExit(dirty, busy);
+  usePruneCachedAccountImages(ownerKey, libraryLoaded && !busy ? photos : null);
+
+  // Navigate after the saved baseline and exit guard have committed.
+  useEffect(() => {
+    if (!savedSlug) return;
+    setSavedSlug(null);
+    navigate(`/albums/${encodeURIComponent(savedSlug)}?mode=edit`, { replace: true });
+  }, [navigate, savedSlug]);
+
+  const changeMode = (nextMode: AlbumDefaultMode) => setSearchParams({ mode: nextMode });
 
   const getToken = async () => getAccessTokenSilently({ authorizationParams: userTokenParams });
 
+  const loadGeneration = useRef(0);
   const load = async () => {
-    if (!isAuthenticated) return null;
+    if (!isAuthenticated || busy || loading || !confirmAlbumExit()) return null;
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setError(null);
     try {
@@ -195,39 +217,25 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
         listAccountGalleryPhotos(token),
         listAccountGalleryAlbums(token),
       ]);
+      if (generation !== loadGeneration.current) return null;
+      setLibraryLoaded(true);
       setPhotos(nextPhotos);
       setAlbums(nextAlbums);
-      setPhotoDrafts(Object.fromEntries(nextPhotos.map((photo) => [photo.id, draftFromPhoto(photo)])));
-      if (isNewRoute) {
-        setSelectedAlbumSlug('');
-        setAlbumDraft(EMPTY_ALBUM);
-      } else if (mode === 'page' && routeAlbumSlug) {
-        const nextSelected = nextAlbums.find((album) => album.slug === routeAlbumSlug);
-        if (nextSelected) {
-          setSelectedAlbumSlug(nextSelected.slug);
-          setAlbumDraft(draftFromAlbum(nextSelected));
-        }
-      } else if (selectedAlbumSlug) {
-        const nextSelected = nextAlbums.find((album) => album.slug === selectedAlbumSlug);
-        if (nextSelected) setAlbumDraft(draftFromAlbum(nextSelected));
-      } else if (mode === 'settings' && nextAlbums[0]) {
-        setSelectedAlbumSlug(nextAlbums[0].slug);
-        setAlbumDraft(draftFromAlbum(nextAlbums[0]));
-      } else if (mode === 'page') {
-        setSelectedAlbumSlug('');
-        setAlbumDraft(EMPTY_ALBUM);
+      if (mode === 'settings') {
+        selectAlbum(nextAlbums.find((album) => album.slug === selectedAlbumSlug) ?? nextAlbums[0] ?? null);
       }
       return { photos: nextPhotos, albums: nextAlbums };
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Albums failed to load');
+      if (generation === loadGeneration.current) setError(err instanceof Error ? err.message : 'Albums failed to load');
       return null;
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     void load();
+    return () => { loadGeneration.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated]);
 
@@ -259,46 +267,39 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
 
   useEffect(() => {
     if (mode !== 'page') return;
-    if (isNewRoute) {
-      setSelectedAlbumSlug('');
-      setAlbumDraft(EMPTY_ALBUM);
-      return;
-    }
-    if (!routeAlbumSlug) {
-      setSelectedAlbumSlug('');
-      setAlbumDraft(EMPTY_ALBUM);
-      return;
-    }
-    const album = albums.find((item) => item.slug === routeAlbumSlug);
-    if (album) selectAlbum(album);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    selectAlbum(isNewRoute ? null : albums.find((item) => item.slug === routeAlbumSlug) ?? null);
   }, [routeAlbumSlug, albums, mode, isNewRoute]);
 
-  const selectAlbum = (album: GalleryAlbum | null) => {
+  function selectAlbum(album: GalleryAlbum | null) {
     setSelectedPhotoIds(new Set());
-    if (!album) {
-      setSelectedAlbumSlug('');
-      setAlbumDraft(EMPTY_ALBUM);
-      return;
+    setPhotoDrafts({});
+    setSelectedAlbumSlug(album?.slug ?? '');
+    setAlbumDraft(album ? draftFromAlbum(album) : EMPTY_ALBUM);
+  }
+
+  const openAlbum = (album: GalleryAlbum | null) => {
+    if (mode === 'page') {
+      navigate(album ? `/albums/${encodeURIComponent(album.slug)}` : '/albums');
+    } else if (album !== selectedAlbum && confirmAlbumExit()) {
+      selectAlbum(album);
     }
-    setSelectedAlbumSlug(album.slug);
-    setAlbumDraft(draftFromAlbum(album));
   };
 
   const startNewAlbum = () => {
-    selectAlbum(null);
-    navigate('/albums/new?mode=edit');
+    if (!isNewRoute) navigate('/albums/new?mode=edit');
+    else if (confirmAlbumExit()) selectAlbum(null);
   };
 
   const uploadFiles = async (files: FileList | File[] | null) => {
     const incoming = files ? Array.from(files) : [];
-    if (incoming.length === 0) return;
+    if (!incoming.length || busy || loading) return;
+    if (detailMode !== 'edit') changeMode('edit');
+    let completed = 0;
     setBusy(true);
     setError(null);
     try {
       const token = await getToken();
       setAccessToken(token);
-      const uploaded: AdminGalleryPhoto[] = [];
       for (const file of incoming) {
         const metadata = await suggestGalleryMetadata(file, cameras, lenses);
         const processed = await processGalleryUploadImage(file, setProgress);
@@ -332,25 +333,14 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
             maxBytes: GALLERY_UPLOAD_MAX_BYTES,
           },
         }));
-        uploaded.push(await uploadAccountGalleryPhoto(form, token));
-      }
-
-      const uploadedIds = uploaded.map((photo) => photo.id);
-      const nextDraft = addPhotosToAlbumDraft(albumDraft, uploadedIds);
-      setPhotos((current) => mergePhotos(current, uploaded));
-      setPhotoDrafts((current) => ({
-        ...current,
-        ...Object.fromEntries(uploaded.map((photo) => [photo.id, draftFromPhoto(photo)])),
-      }));
-      setAlbumDraft(nextDraft);
-
-      if (selectedAlbumSlug && nextDraft.title.trim()) {
-        const album = await updateAccountGalleryAlbum(selectedAlbumSlug, albumPayload(nextDraft), token);
-        setAlbums((current) => replaceAlbum(current, album));
-        selectAlbum(album);
+        const photo = await uploadAccountGalleryPhoto(form, token);
+        completed += 1;
+        setPhotos((current) => mergePhotos(current, [photo]));
+        setAlbumDraft((current) => addPhotosToAlbumDraft(current, [photo.id]));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      const reason = err instanceof Error ? err.message : 'Upload failed';
+      setError(`${completed} of ${incoming.length} uploaded to your library. Album changes are unsaved. ${reason}`);
     } finally {
       setBusy(false);
       setProgress(null);
@@ -359,52 +349,46 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
   };
 
   const saveAlbum = async () => {
-    if (!albumDraft.title.trim()) return;
+    if (!albumDraft.title.trim() || busy || loading) return;
+    let completed = 0;
     setBusy(true);
     setError(null);
     try {
       const token = await getToken();
       setAccessToken(token);
-      const updatedPhotos: AdminGalleryPhoto[] = [];
       for (const photo of albumPhotos) {
         const draft = photoDrafts[photo.id];
         if (!draft || !photoDraftChanged(photo, draft)) continue;
-        updatedPhotos.push(await updateAccountGalleryPhoto(photo.id, photoUpdatePayload(photo, draft), token));
-      }
-      if (updatedPhotos.length > 0) {
-        setPhotos((current) => mergePhotos(current, updatedPhotos));
-        setPhotoDrafts((current) => ({
-          ...current,
-          ...Object.fromEntries(updatedPhotos.map((photo) => [photo.id, draftFromPhoto(photo)])),
-        }));
+        const updated = await updateAccountGalleryPhoto(photo.id, photoUpdatePayload(photo, draft), token);
+        completed += 1;
+        setPhotos((current) => mergePhotos(current, [updated]));
+        setPhotoDrafts((current) => {
+          const next = { ...current };
+          delete next[photo.id];
+          return next;
+        });
       }
       const album = selectedAlbumSlug
         ? await updateAccountGalleryAlbum(selectedAlbumSlug, albumPayload(albumDraft), token)
         : await createAccountGalleryAlbum(albumPayload(albumDraft), token);
-      const next = await load();
-      const latest = next?.albums.find((item) => item.slug === album.slug) ?? album;
-      selectAlbum(latest);
-      if (mode === 'page') navigate(`/albums/${encodeURIComponent(latest.slug)}?mode=edit`);
+      setAlbums((current) => replaceAlbum(
+        album.slug === selectedAlbumSlug ? current : current.filter((item) => item.slug !== selectedAlbumSlug),
+        album,
+      ));
+      selectAlbum(album);
+      if (mode === 'page') setSavedSlug(album.slug);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Album save failed');
+      const reason = err instanceof Error ? err.message : 'Album save failed';
+      const saved = completed ? `Details saved for ${completed} photo${completed === 1 ? '' : 's'}. ` : '';
+      setError(`${saved}Album save not confirmed. Your draft is still here. ${reason}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const patchAlbum = async (
-    slug: string,
-    updates: AlbumMutation,
-  ) => {
-    const token = await getToken();
-    setAccessToken(token);
-    const updated = await updateAccountGalleryAlbum(slug, updates, token);
-    setAlbums((current) => replaceAlbum(current, updated));
-    if (selectedAlbumSlug === slug) {
-      setSelectedAlbumSlug(updated.slug);
-      setAlbumDraft(draftFromAlbum(updated));
-    }
-    return updated;
+  // Gallery moderation is independent of the open album draft.
+  const refreshLibrary = async (token: string) => {
+    setPhotos(await listAccountGalleryPhotos(token));
   };
 
   const submitSelectedToGallery = async () => {
@@ -426,7 +410,7 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
       for (const id of publicGallerySubmission.ids) await publishAccountGalleryPhoto(id, token);
       setSelectedPhotoIds(new Set());
       setPublicGallerySubmission(null);
-      await load();
+      await refreshLibrary(token);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Publish request failed');
     } finally {
@@ -442,7 +426,7 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
       setAccessToken(token);
       for (const id of selectedPhotoIds) await unpublishAccountGalleryPhoto(id, token);
       setSelectedPhotoIds(new Set());
-      await load();
+      await refreshLibrary(token);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unpublish request failed');
     } finally {
@@ -467,10 +451,6 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
       setAccessToken(token);
       const updated = await regenerateAccountThumbnails(photosToFix, token, setThumbnailProgress);
       setPhotos((current) => mergePhotos(current, updated));
-      setPhotoDrafts((current) => ({
-        ...current,
-        ...Object.fromEntries(updated.map((photo) => [photo.id, draftFromPhoto(photo)])),
-      }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Thumbnail generation failed');
     } finally {
@@ -523,7 +503,7 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
       busy={busy}
       progress={progress}
       error={error}
-      selectAlbum={selectAlbum}
+      selectAlbum={openAlbum}
       startNewAlbum={startNewAlbum}
       setAlbumDraft={setAlbumDraft}
       setDrafts={setPhotoDrafts}
@@ -540,7 +520,11 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
   const showPageHeader = !(mode === 'page' && selectedAlbum);
 
   return (
-    <section className={mode === 'page' ? 'flex h-full min-h-0 flex-col gap-5' : 'space-y-5'}>
+    <section
+      ref={(element) => { if (element) element.inert = busy || loading; }}
+      className={mode === 'page' ? 'flex h-full min-h-0 flex-col gap-5' : 'space-y-5'}
+    >
+      {dirty && <div role="status" className="shrink-0 text-xs text-muted">Unsaved album changes. Uploaded files stay in your library.</div>}
       {showPageHeader && (
         <div className="shrink-0 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
@@ -578,10 +562,9 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
             embedReady={embedReady}
             error={error}
             manager={manager}
-            selectAlbum={selectAlbum}
             startNewAlbum={startNewAlbum}
             reload={load}
-            setDetailMode={(nextMode) => setSearchParams(nextMode === 'edit' ? { mode: 'edit' } : {})}
+            setDetailMode={changeMode}
             setPageSurface={setPageSurface}
             setSelectedPhotoIds={setSelectedPhotoIds}
             setSelectionAnchorId={setSelectionAnchorId}
@@ -594,7 +577,6 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
             withdrawSelectedFromGallery={withdrawSelectedFromGallery}
             publishOne={publishOne}
             regenerateThumbnails={regenerateAccountPhotoThumbnails}
-            patchAlbum={patchAlbum}
             onEmbedSelected={openSelectionEmbed}
             onEmbedPhoto={(photo, albumSlug) => setEmbedRequest({
               mode: 'photo',
@@ -602,8 +584,8 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
               albumSlug,
             })}
             onEmbedAlbum={openAlbumEmbed}
-            goToAlbums={() => navigate('/albums')}
-            openAlbum={(album) => navigate(`/albums/${encodeURIComponent(album.slug)}`)}
+            goToAlbums={() => openAlbum(null)}
+            openAlbum={openAlbum}
           />
         </div>
       )}
@@ -646,10 +628,9 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
               embedReady={embedReady}
               error={error}
               manager={null}
-              selectAlbum={selectAlbum}
               startNewAlbum={startNewAlbum}
               reload={load}
-              setDetailMode={(nextMode) => setSearchParams(nextMode === 'edit' ? { mode: 'edit' } : {})}
+              setDetailMode={changeMode}
               setPageSurface={setPageSurface}
               setSelectedPhotoIds={setSelectedPhotoIds}
               setSelectionAnchorId={setSelectionAnchorId}
@@ -662,7 +643,6 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
               withdrawSelectedFromGallery={withdrawSelectedFromGallery}
               publishOne={publishOne}
               regenerateThumbnails={regenerateAccountPhotoThumbnails}
-              patchAlbum={patchAlbum}
               onEmbedSelected={openSelectionEmbed}
               onEmbedPhoto={(photo, albumSlug) => setEmbedRequest({
                 mode: 'photo',
@@ -670,8 +650,8 @@ export function AccountAlbumsManager({ mode, routeAlbumSlug }: Props) {
                 albumSlug,
               })}
               onEmbedAlbum={openAlbumEmbed}
-              goToAlbums={() => selectAlbum(null)}
-              openAlbum={selectAlbum}
+              goToAlbums={() => openAlbum(null)}
+              openAlbum={openAlbum}
             />
           </div>
         </>
@@ -1006,7 +986,6 @@ function AlbumViewer({
   embedReady,
   error,
   manager,
-  selectAlbum,
   startNewAlbum,
   reload,
   setDetailMode,
@@ -1022,7 +1001,6 @@ function AlbumViewer({
   withdrawSelectedFromGallery,
   publishOne,
   regenerateThumbnails,
-  patchAlbum,
   onEmbedSelected,
   onEmbedPhoto,
   onEmbedAlbum,
@@ -1054,7 +1032,6 @@ function AlbumViewer({
   embedReady: boolean;
   error: string | null;
   manager: ReactNode;
-  selectAlbum: (album: GalleryAlbum | null) => void;
   startNewAlbum: () => void;
   reload: () => Promise<{ photos: AdminGalleryPhoto[]; albums: GalleryAlbum[] } | null>;
   setDetailMode: (mode: AlbumDefaultMode) => void;
@@ -1070,7 +1047,6 @@ function AlbumViewer({
   withdrawSelectedFromGallery: () => Promise<void>;
   publishOne: (photoId: string) => Promise<void>;
   regenerateThumbnails: (photos: AdminGalleryPhoto[]) => Promise<void>;
-  patchAlbum: (slug: string, updates: AlbumMutation) => Promise<GalleryAlbum>;
   onEmbedSelected: (options?: { photoIds?: string[]; albumSlug?: string; albumTitle?: string }) => void;
   onEmbedPhoto: (photo: AdminGalleryPhoto, albumSlug?: string) => void;
   onEmbedAlbum: (album: GalleryAlbum) => void;
@@ -1130,13 +1106,13 @@ function AlbumViewer({
     [selectedPhotos],
   );
   const missingDetailThumbnails = useMemo(() => missingThumbnailPhotos(detailItems), [detailItems]);
-  const previewUrls = useCachedAccountImageUrls(albumPhotos, accessToken, ownerKey);
+  const previewUrls = useCachedAccountImageUrls(editing && editorSurface === 'details' ? albumPhotos : [], accessToken, ownerKey, 'thumb');
   const metadataRows = useMemo(
     () => albumPhotos.map((photo) => ({
       ...metadataRowFromPhoto(photo, {
         ...(photoDrafts[photo.id] ?? {}),
         id: photo.id,
-        previewSrc: previewUrls[photo.id] ?? (photo.src?.startsWith('/api/gallery/') ? photo.src : undefined),
+        previewSrc: previewUrls[photo.id],
         previewLabel: photo.title,
         albumVisibility: photo.visibility,
         galleryStatus: photo.galleryStatus,
@@ -1320,7 +1296,7 @@ function AlbumViewer({
           <div className="min-w-0">
             <div className="text-sm font-bold tracking-tight">Missing grid thumbnails</div>
             <div className="mt-1 text-xs text-muted">
-              {missingDetailThumbnails.length} photo{missingDetailThumbnails.length === 1 ? '' : 's'} in this view will load full images until thumbnails are generated.
+              {missingDetailThumbnails.length} photo{missingDetailThumbnails.length === 1 ? '' : 's'} in this view {missingDetailThumbnails.length === 1 ? 'needs a thumbnail' : 'need thumbnails'}.
             </div>
           </div>
           <Button
@@ -1400,11 +1376,7 @@ function AlbumViewer({
     setOptionsRailOpen(editing);
   }, [editing, selectedAlbum]);
 
-  const updateVisibility = async (status: GalleryAlbumStatus) => {
-    if (!selectedAlbum || busy) return;
-    await patchAlbum(selectedAlbum.slug, { status });
-    await reload();
-  };
+  if (isNewRoute) return manager;
 
   if (albums.length === 0 && photos.length === 0) {
     return (
@@ -1421,10 +1393,6 @@ function AlbumViewer({
         </Button>
       </section>
     );
-  }
-
-  if (isNewRoute) {
-    return manager;
   }
 
   if (selectedAlbum) {
@@ -1472,10 +1440,7 @@ function AlbumViewer({
           <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
             <button
               type="button"
-              onClick={() => {
-                selectAlbum(null);
-                goToAlbums();
-              }}
+              onClick={goToAlbums}
               className="transition-colors hover:text-fg"
               title="Back to albums"
             >
@@ -1530,11 +1495,11 @@ function AlbumViewer({
               selection={albumSelection}
               ownerControls={{
                 visibility: editing || optionsRailOpen ? undefined : {
-                  value: editing ? albumDraft.status : selectedAlbum.status,
+                  value: albumDraft.status,
                   busy,
                   onChange: (status) => {
-                    if (editing) setAlbumDraft((current) => ({ ...current, status }));
-                    else void updateVisibility(status);
+                    setAlbumDraft((current) => ({ ...current, status }));
+                    setDetailMode('edit');
                   },
                 },
                 canEmbedAlbum: embedReady && selectedAlbum.status === 'published' && !selectedAlbum.hasPassword,

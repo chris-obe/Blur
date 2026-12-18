@@ -44,8 +44,9 @@ export function TagSearch({ tags, allTags, onAdd, onRemove }: Props) {
             if (e.key === 'Enter') commit(suggestions[0] ?? value);
             if (e.key === 'Backspace' && value === '' && tags.length) onRemove(tags[tags.length - 1]);
           }}
-          placeholder="add tag…"
-          className="w-28 border border-line bg-transparent px-2 py-1 text-xs outline-none focus:border-line-strong placeholder:text-muted transition-colors"
+          aria-label="Filter by tag"
+          placeholder="Add tag…"
+          className="h-11 lg:h-8 w-28 border border-line bg-transparent px-2 py-1 text-xs outline-none focus:border-line-strong placeholder:text-muted transition-colors"
         />
         <AnimatePresence>
           {focused && suggestions.length > 0 && (

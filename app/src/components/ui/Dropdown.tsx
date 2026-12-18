@@ -7,6 +7,7 @@ interface DropdownRenderProps {
 
 interface DropdownProps {
   trigger: ReactNode;
+  label?: string;
   children: ReactNode | ((props: DropdownRenderProps) => ReactNode);
   align?: 'left' | 'right';
   className?: string;
@@ -16,7 +17,7 @@ interface DropdownProps {
 export const DropdownOpenContext = createContext(false);
 
 // Tight, fast dropdown. Closes on outside click / Escape.
-export function Dropdown({ trigger, children, align = 'right', className = '', closeOnClick = true }: DropdownProps) {
+export function Dropdown({ trigger, label, children, align = 'right', className = '', closeOnClick = true }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = () => setOpen(false);
@@ -26,7 +27,12 @@ export function Dropdown({ trigger, children, align = 'right', className = '', c
     const onDown = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setOpen(false);
+      ref.current?.querySelector('button')?.focus();
+    };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
@@ -38,7 +44,7 @@ export function Dropdown({ trigger, children, align = 'right', className = '', c
   return (
     <DropdownOpenContext.Provider value={open}>
       <div ref={ref} className="relative">
-        <button type="button" onClick={() => setOpen((o) => !o)} className="block">
+        <button type="button" aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="block">
           {trigger}
         </button>
         <AnimatePresence>

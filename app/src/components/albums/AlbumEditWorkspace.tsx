@@ -106,13 +106,13 @@ export function AlbumEditWorkspace({
   const allAlbumPhotosSelected = orderedPhotoIds.length > 0 && orderedPhotoIds.every((id) => selectedPhotoIds.has(id));
   const shouldAnimate = animated && !reducedMotion;
   const itemMotion = shouldAnimate ? { variants: staggerItemVariants } : {};
-  const previewUrls = useCachedAccountImageUrls(albumPhotos, accessToken, ownerKey);
+  const previewUrls = useCachedAccountImageUrls(editorSurface === 'details' ? albumPhotos : [], accessToken, ownerKey, 'thumb');
   const metadataRows = useMemo(
     () => albumPhotos.map((photo) => ({
       ...metadataRowFromPhoto(photo, {
         ...(photoDrafts[photo.id] ?? {}),
         id: photo.id,
-        previewSrc: previewUrls[photo.id] ?? (photo.src?.startsWith('/api/gallery/') ? photo.src : undefined),
+        previewSrc: previewUrls[photo.id],
         previewLabel: photo.title,
         albumVisibility: photo.visibility,
         galleryStatus: photo.galleryStatus,

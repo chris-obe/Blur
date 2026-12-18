@@ -3,7 +3,6 @@ import { scaleLinear, scaleLog } from '@visx/scale';
 import { LinePath, Line } from '@visx/shape';
 import { Group } from '@visx/group';
 import { AxisBottom, AxisLeft } from '@visx/axis';
-import { localPoint } from '@visx/event';
 import { ParentSize } from '@visx/responsive';
 import { Check, ChevronDown, Layers, MousePointer2, Ruler } from 'lucide-react';
 import {
@@ -85,7 +84,7 @@ function Inner({
   subjectPresetId: SubjectDistancePresetId | null;
   backgroundRange: BackgroundDistanceRange;
 }) {
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [position, setPosition] = useState<number | null>(null);
   const innerW = Math.max(0, width - MARGIN.left - MARGIN.right);
   const innerH = Math.max(0, height - MARGIN.top - MARGIN.bottom);
   const trackedSeriesSet = useMemo(() => new Set(trackedSeriesIds), [trackedSeriesIds]);
@@ -108,12 +107,29 @@ function Inner({
     [innerH, yMax],
   );
 
-  const onMove = (e: React.MouseEvent | React.TouchEvent) => {
-    const p = localPoint(e);
-    if (!p) return;
-    const x = p.x - MARGIN.left;
-    if (x < 0 || x > innerW) return setCursor(null);
-    setCursor(xScale.invert(x));
+  // Store a fraction of the logarithmic axis so resizes and range changes
+  // keep the cursor inside the plot, including the two exact endpoints.
+  const distanceAt = (fraction: number) =>
+    fraction === 0 ? backgroundRange.minM : fraction === 1 ? backgroundRange.maxM : xScale.invert(fraction * innerW);
+  const cursor = position == null ? null : distanceAt(position);
+  const onMove = (event: React.PointerEvent<SVGRectElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (bounds.width) setPosition(clamp((event.clientX - bounds.left) / bounds.width, 0, 1));
+  };
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const step = event.shiftKey ? 0.1 : 0.01;
+    const current = position ?? 0.5;
+    switch (event.key) {
+      case 'Home': setPosition(0); break;
+      case 'End': setPosition(1); break;
+      case 'ArrowLeft':
+      case 'ArrowDown': setPosition(Math.max(0, current - step)); break;
+      case 'ArrowRight':
+      case 'ArrowUp': setPosition(Math.min(1, current + step)); break;
+      case 'Escape': setPosition(null); break;
+      default: return;
+    }
+    event.preventDefault();
   };
 
   const tickFmt = formatBackgroundDistance;
@@ -125,8 +141,13 @@ function Inner({
           ...BACKGROUND_DISTANCE_TICKS.filter((tick) => tick > backgroundRange.minM && tick < backgroundRange.maxM),
           backgroundRange.maxM,
         ]),
-      ).sort((a, b) => a - b),
-    [backgroundRange.maxM, backgroundRange.minM],
+      ).reduce<number[]>((ticks, tick) => {
+        const last = ticks.at(-1);
+        if (last == null || tick === backgroundRange.maxM ||
+          (xScale(tick) - xScale(last) >= 40 && innerW - xScale(tick) >= 40)) ticks.push(tick);
+        return ticks;
+      }, []),
+    [backgroundRange.maxM, backgroundRange.minM, innerW, xScale],
   );
   const trackedReadouts =
     cursor == null
@@ -172,7 +193,24 @@ function Inner({
 
   return (
     <div className="relative">
-      <svg width={width} height={height} className="touch-none">
+      <svg
+        width={width}
+        height={height}
+        className="block touch-pan-y"
+        role="slider"
+        tabIndex={0}
+        aria-label="Background distance behind subject in metres"
+        aria-valuemin={backgroundRange.minM}
+        aria-valuemax={backgroundRange.maxM}
+        aria-valuenow={cursor ?? distanceAt(0.5)}
+        aria-valuetext={[formatSignedMeters(cursor ?? distanceAt(0.5)),
+          ...(readoutMode === 'fixed' ? series : visibleTrackedSeries).map((item) =>
+            `${item.optionLabel} ${blurAt(item.points, cursor ?? distanceAt(0.5))?.toFixed(1)}% blur`),
+        ].join(', ')}
+        onFocus={() => setPosition((value) => value ?? 0.5)}
+        onBlur={() => setPosition(null)}
+        onKeyDown={onKeyDown}
+      >
         <Group left={MARGIN.left} top={MARGIN.top}>
           {showDepthBands &&
             COMPARE_DEPTH_BANDS.map((band) => {
@@ -211,7 +249,7 @@ function Inner({
             tickFormat={(v) => tickFmt(v as number)}
             tickLabelProps={() => ({ fill: 'var(--muted)', fontSize: 10, dy: 2, textAnchor: 'middle' })}
           />
-          <foreignObject x={-22} y={innerH + 7} width={18} height={18} pointerEvents="none">
+          <foreignObject x={-38} y={innerH + 7} width={18} height={18} pointerEvents="none">
             <div className="flex h-[18px] w-[18px] items-center justify-center text-muted">
               <LensOriginGlyph size={14} />
             </div>
@@ -265,9 +303,11 @@ function Inner({
             width={innerW}
             height={innerH}
             fill="transparent"
-            onMouseMove={onMove}
-            onMouseLeave={() => setCursor(null)}
-            onTouchMove={onMove}
+            onPointerDown={onMove}
+            onPointerMove={onMove}
+            onPointerLeave={(event) => {
+              if (event.pointerType === 'mouse') setPosition(null);
+            }}
           />
         </Group>
       </svg>
@@ -297,15 +337,15 @@ function Inner({
                 .filter((r) => r.v != null)
                 .sort((a, b) => (b.v as number) - (a.v as number))
                 .map(({ s, v }) => (
-                  <div key={s.id} className="flex items-center gap-2 text-xs">
+                  <div key={s.id} className="flex flex-wrap items-center gap-1 text-xs">
                     <DashSwatch color={s.stroke} dash={s.dash} />
                     <span className="tabular-nums font-bold">{(v as number).toFixed(1)}%</span>
-                    <span className="min-w-0 truncate text-muted">
+                    <span className="min-w-0 max-w-full truncate text-muted">
                       {s.optionLabel} · {s.sourceLabel}
                     </span>
                     {showContext && (
                       <>
-                        <span className="text-muted">·</span>
+                        <span className="hidden sm:inline text-muted">·</span>
                         <CameraToSubjectGlyph
                           presetId={subjectPresetId}
                           distanceLabel={formatDistance(s.focusM)}
@@ -318,7 +358,7 @@ function Inner({
                 ))}
             </>
           ) : (
-            <div className="label">hover to read blur at a background distance</div>
+            <div className="label">Tap, hover or use arrow keys</div>
           )}
         </div>
       )}
@@ -337,7 +377,7 @@ function Inner({
       )}
 
       {readoutMode === 'tracked' && cursor == null && (
-        <div className="pointer-events-none absolute left-12 top-2 label">hover to move tracked readouts</div>
+        <div className="pointer-events-none absolute left-12 label" style={{ top: summaryReadoutTop }}>Tap, hover or use arrow keys</div>
       )}
 
       {showContext && cursor == null && (
@@ -456,6 +496,9 @@ function TrackedReadout({
         <DashSwatch color={series.stroke} dash={series.dash} />
         <span className="text-base font-bold tabular-nums">{blurPct.toFixed(1)}%</span>
         <span className="min-w-0 truncate text-muted">{series.optionLabel}</span>
+        {!showContext && (
+          <BackgroundDistanceGlyph bandId={depthBand.id} distanceLabel={formatSignedMeters(behindM)} className="shrink-0" />
+        )}
       </div>
       {showContext && (
         <div className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted">
@@ -501,7 +544,7 @@ function blurBehindSubjectCurve(system: CompareSystem, focusM: number, backgroun
   const steps = 200;
   const out: Pt[] = [];
   for (let i = 0; i <= steps; i++) {
-    const behindM = 10 ** (logStart + (logEnd - logStart) * (i / steps));
+    const behindM = i === 0 ? backgroundRange.minM : i === steps ? backgroundRange.maxM : 10 ** (logStart + (logEnd - logStart) * (i / steps));
     const backgroundDistanceM = focusM + behindM;
     out.push({
       behindM,
@@ -583,19 +626,13 @@ export function BlurChart({
 
   return (
     <div className="flex h-full min-h-[360px] w-full flex-col border border-line">
-      <div className="border-b border-line px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div>
           <div className="text-xs font-bold uppercase tracking-wide">Blur / background</div>
           <div className="label mt-1">x +m behind subject · y blur %</div>
         </div>
-      </div>
-      {systems.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center text-xs text-muted">
-          Add a system to plot its background blur.
-        </div>
-      ) : (
-        <div className="relative min-h-0 flex-1">
-          <div className="absolute right-3 top-3 z-20 flex items-center gap-1">
+        {systems.length > 0 && (
+          <div className="compare-chart-tools relative flex w-full max-w-64 justify-between gap-1">
             <ReadoutMenu
               series={series}
               readoutMode={readoutMode}
@@ -612,6 +649,14 @@ export function BlurChart({
               onToggleContext={() => setShowContext((current) => !current)}
             />
           </div>
+        )}
+      </div>
+      {systems.length === 0 ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center text-xs text-muted">
+          Add a system to plot its background blur.
+        </div>
+      ) : (
+        <div className="relative min-h-0 flex-1">
           <ParentSize>
             {({ width, height }) => (
               <Inner
@@ -655,11 +700,11 @@ function ReadoutMenu({
 
   return (
     <Dropdown
-      align="right"
+      align="left"
       className="w-72"
       closeOnClick={false}
       trigger={
-        <Tooltip tip="compareChartReadout" align="end">
+        <Tooltip tip="compareChartReadout" align="start">
           <ChartToolTrigger active icon={<MousePointer2 size={15} strokeWidth={1.6} />} label={triggerLabel} />
         </Tooltip>
       }

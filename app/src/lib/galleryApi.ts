@@ -207,8 +207,6 @@ export interface GalleryPage {
   limit?: number;
 }
 
-const MAX_PAGE_FOLLOWS = 50;
-
 function pageQuery(page: GalleryPage): string {
   const params = new URLSearchParams();
   if (page.cursor) params.set('cursor', page.cursor);
@@ -220,10 +218,13 @@ function pageQuery(page: GalleryPage): string {
 async function drainPages<T>(fetchPage: (cursor: string | null) => Promise<{ items: T[]; nextCursor: string | null }>): Promise<T[]> {
   const all: T[] = [];
   let cursor: string | null = null;
-  for (let i = 0; i < MAX_PAGE_FOLLOWS; i += 1) {
+  const seen = new Set<string>();
+  while (true) {
     const { items, nextCursor } = await fetchPage(cursor);
     all.push(...items);
     if (!nextCursor) break;
+    if (seen.has(nextCursor)) throw new Error('Gallery returned a repeated cursor.');
+    seen.add(nextCursor);
     cursor = nextCursor;
   }
   return all;

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Button } from '../components/ui/Button';
 import {
   DEFAULT_FEATURE_FLAGS,
   FEATURE_FLAG_DEFINITIONS,
@@ -9,6 +10,7 @@ import {
 
 interface FeatureFlagsContextValue {
   flags: FeatureFlagMap;
+  ready: boolean;
   loading: boolean;
   error: string | null;
   isEnabled: (flag: FeatureFlagKey) => boolean;
@@ -19,6 +21,7 @@ const FeatureFlagsContext = createContext<FeatureFlagsContextValue | null>(null)
 
 export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   const [flags, setFlags] = useState<FeatureFlagMap>(DEFAULT_FEATURE_FLAGS);
+  const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,8 +30,9 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       setFlags(await getPublicFeatureFlags());
+      setReady(true);
     } catch (err) {
-      setFlags(DEFAULT_FEATURE_FLAGS);
+      // Keep known settings on refresh. On first load wait for a successful retry.
       setError(err instanceof Error ? err.message : 'Feature flags unavailable');
     } finally {
       setLoading(false);
@@ -42,12 +46,13 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<FeatureFlagsContextValue>(
     () => ({
       flags,
+      ready,
       loading,
       error,
-      isEnabled: (flag) => flags[flag] !== false,
+      isEnabled: (flag) => ready && flags[flag] !== false,
       refresh,
     }),
-    [error, flags, loading, refresh],
+    [error, flags, loading, ready, refresh],
   );
 
   return <FeatureFlagsContext.Provider value={value}>{children}</FeatureFlagsContext.Provider>;
@@ -60,7 +65,20 @@ export function useFeatureFlags() {
 }
 
 export function FeatureFlagGate({ flag, children }: { flag: FeatureFlagKey; children: ReactNode }) {
-  const { isEnabled } = useFeatureFlags();
+  const { isEnabled, ready, loading, refresh } = useFeatureFlags();
+
+  if (!ready) {
+    return (
+      <div className="grid h-full place-content-center gap-4 p-6 text-sm" role="status">
+        {loading ? 'Loading…' : (
+          <>
+            <p>We couldn’t check which screens are available.</p>
+            <Button onClick={() => void refresh()}>Try again</Button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   if (!isEnabled(flag)) {
     const definition = FEATURE_FLAG_DEFINITIONS.find((item) => item.key === flag);

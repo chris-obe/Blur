@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Lightbulb, RefreshCw } from 'lucide-react';
+import { thumbSrc } from '../../lib/imageSrc';
 import { getFormat } from '../../lib/engine';
 import { catalogLookCandidatesForCamera, compareSystemToReference, kitLookCandidates } from '../../lib/lookCandidates';
 import {
@@ -243,7 +244,7 @@ function TasteQuiz({ items }: { items: GalleryItem[] }) {
       <div className="label">Quick taste pass</div>
       {items.slice(0, 3).map((item) => (
         <div key={item.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 border border-line p-2">
-          <img src={item.src} alt={item.title} className="aspect-square w-full object-cover grayscale" />
+          <img loading="lazy" src={thumbSrc(item.src)} alt={item.title} className="aspect-square w-full object-cover grayscale" />
           <div className="min-w-0">
             <div className="truncate text-xs font-bold">{item.title}</div>
             <div className="label mt-1 truncate">{item.focal}mm · ƒ/{item.aperture}</div>

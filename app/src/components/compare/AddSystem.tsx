@@ -84,6 +84,7 @@ function OptionPanel({
       <button
         type="button"
         onClick={onSelect}
+        aria-expanded={active}
         className={[
           'flex h-9 w-full items-center justify-between px-3 text-left text-xs uppercase tracking-wide transition-colors',
           active ? 'bg-faint text-fg' : 'text-muted hover:bg-faint hover:text-fg',
@@ -289,7 +290,7 @@ function ManualOptics({
       <LabeledControl label="Focal mm">
         <NumberField value={focal} onCommit={setFocal} min={1} className={fieldCls} />
       </LabeledControl>
-      <LabeledControl label="ƒ/">
+      <LabeledControl label="Aperture">
         <NumberField value={aperture} onCommit={setAperture} min={0.7} step={0.1} className={fieldCls} />
       </LabeledControl>
     </div>

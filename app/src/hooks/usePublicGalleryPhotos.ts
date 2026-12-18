@@ -5,33 +5,46 @@ import { useGalleryPhotosQuery } from './queries';
 
 interface UsePublicGalleryPhotosOptions {
   enabled?: boolean;
+  incremental?: boolean;
 }
 
-// Thin adapter over the shared gallery query: React Query provides caching so
-// multiple surfaces (gallery, suggestions, compare examples) share one fetch.
+const EMPTY: GalleryItem[] = [];
+
 export function usePublicGalleryPhotos({
   enabled = true,
+  incremental = false,
 }: UsePublicGalleryPhotosOptions = {}) {
   const { registerCounts } = useReactions();
   const query = useGalleryPhotosQuery(enabled);
-
-  const photos: GalleryItem[] = useMemo(() => {
-    if (query.data?.length) return query.data;
-    return [];
-  }, [query.data]);
+  const { data, hasNextPage, isFetching, isError, fetchNextPage } = query;
+  const nextCursor = data?.pages.at(-1)?.nextCursor;
+  const repeated = !!nextCursor && !hasNextPage;
+  const incomplete = hasNextPage || repeated;
+  const fetchingMore = incomplete && (isFetching || (!isError && !repeated));
 
   useEffect(() => {
-    if (!enabled) return;
-    if (query.isPending) return;
-    registerCounts(photos);
-  }, [enabled, photos, query.isPending, registerCounts]);
+    if (enabled && hasNextPage && !isFetching && !isError) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [enabled, hasNextPage, isFetching, isError, fetchNextPage, data]);
+
+  // Matching and taste profiles must never rank a partial collection.
+  const photos = useMemo(() => {
+    if (!enabled || !data || (!incremental && incomplete)) return EMPTY;
+    return data.pages.flatMap((page) => page.photos);
+  }, [data, enabled, incremental, incomplete]);
+
+  useEffect(() => {
+    if (photos.length) registerCounts(photos);
+  }, [photos, registerCounts]);
 
   return {
     photos,
-    loading: enabled && query.isPending,
-    error: query.error ? (query.error instanceof Error ? query.error.message : 'Gallery photos could not be loaded.') : null,
+    loading: enabled && (query.isPending || fetchingMore),
+    error: repeated ? 'Gallery returned a repeated cursor.' : query.error?.message ?? null,
     reload: async () => {
-      await query.refetch();
+      if (query.isFetchNextPageError) await fetchNextPage({ cancelRefetch: false });
+      else await query.refetch();
     },
   };
 }

@@ -3,7 +3,7 @@
 // caching, deduping, and tab-hop reuse live in one place. All network calls
 // still go through lib/galleryApi & friends — only the calling pattern moved.
 import { useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth0 } from '@auth0/auth0-react';
 import { adminTokenParams, userTokenParams } from '../auth/config';
 import {
@@ -14,7 +14,8 @@ import {
   listAdminGalleryAlbums,
   listAdminGalleryPhotos,
   listAdminGalleryTags,
-  listGalleryPhotos,
+  listGalleryPhotosPage,
+  getGalleryAlbum,
   listPublishedGalleryAlbums,
   type EmbedAlbumLayout,
 } from '../lib/galleryApi';
@@ -22,6 +23,7 @@ import { getAccountSummary } from '../lib/accountApi';
 
 export const queryKeys = {
   galleryPhotos: ['gallery', 'photos'] as const,
+  galleryAlbum: (slug: string, attempt: number) => ['gallery', 'album', slug, attempt] as const,
   publishedAlbums: ['gallery', 'albums'] as const,
   publicEmbedTemplate: ['embed', 'template'] as const,
   embedAlbum: (slug: string, count?: number, layout?: string) => ['embed', 'album', slug, count ?? 0, layout ?? ''] as const,
@@ -52,10 +54,24 @@ export function useUserToken() {
 }
 
 export function useGalleryPhotosQuery(enabled = true) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: queryKeys.galleryPhotos,
-    queryFn: listGalleryPhotos,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => listGalleryPhotosPage({ cursor: pageParam }),
+    getNextPageParam: ({ nextCursor }, _pages, _last, params) =>
+      nextCursor && !params.includes(nextCursor) ? nextCursor : undefined,
     enabled,
+  });
+}
+
+export function useGalleryAlbumQuery(slug: string | undefined, attempt: { value: string; nonce: number } | null) {
+  return useQuery({
+    queryKey: queryKeys.galleryAlbum(slug ?? '', attempt?.nonce ?? 0),
+    queryFn: () => getGalleryAlbum(slug!, { password: attempt?.value }),
+    enabled: !!slug,
+    // Drop protected responses on exit and never include the password in cache keys.
+    gcTime: 0,
+    retry: false,
   });
 }
 

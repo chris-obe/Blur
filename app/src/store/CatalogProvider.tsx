@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CAMERAS as BASE_CAMERAS, LENSES as BASE_LENSES } from '../data/gear.seed';
 import type { Camera, CatalogLens } from '../lib/gear';
 
@@ -23,6 +23,7 @@ interface CatalogContextValue {
   source: string;
   generatedAt?: string;
   raw: CatalogExport | null;
+  ensureLoaded: () => void;
   refresh: () => Promise<void>;
 }
 
@@ -44,7 +45,9 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<CatalogContextValue['status']>('loading');
   const [source, setSource] = useState('base');
 
-  const load = async () => {
+  const started = useRef(false);
+  const load = useCallback(async () => {
+    started.current = true;
     const catalogUrl = import.meta.env.VITE_CATALOG_URL || DEFAULT_CATALOG_URL;
     setStatus((current) => (current === 'ready' || current === 'fallback' ? current : 'loading'));
     try {
@@ -64,11 +67,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         setStatus('error');
       }
     }
-  };
-
-  useEffect(() => {
-    void load();
   }, []);
+
+  const ensureLoaded = useCallback(() => {
+    if (!started.current) void load();
+  }, [load]);
 
   const value = useMemo<CatalogContextValue>(() => {
     const compact = remote?.compact;
@@ -81,15 +84,18 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       source,
       generatedAt: remote?.generatedAt,
       raw: remote,
+      ensureLoaded,
       refresh: load,
     };
-  }, [remote, status, source]);
+  }, [remote, status, source, ensureLoaded, load]);
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
 
 export function useCatalog(): CatalogContextValue {
   const ctx = useContext(CatalogContext);
+  const ensureLoaded = ctx?.ensureLoaded;
+  useEffect(() => { ensureLoaded?.(); }, [ensureLoaded]);
   if (!ctx) throw new Error('useCatalog must be used within CatalogProvider');
   return ctx;
 }

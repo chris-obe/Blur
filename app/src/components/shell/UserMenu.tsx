@@ -1,3 +1,4 @@
+import { confirmAlbumExit } from '../albums/albumExit';
 import { LogIn, LogOut, Settings, User, UserPlus } from 'lucide-react';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useNavigate } from 'react-router-dom';
@@ -20,6 +21,7 @@ export function UserMenu() {
   // Auth0 logout is a full-page redirect, so owner-change cache hooks never
   // fire — purge the persisted private-image cache before leaving.
   const signOut = async () => {
+    if (!confirmAlbumExit('logout')) return;
     await clearCachedAccountImages().catch(() => undefined);
     await logout({ logoutParams: { returnTo: window.location.origin } });
   };
@@ -27,8 +29,9 @@ export function UserMenu() {
   return (
     <Dropdown
       align="right"
+      label={isAuthenticated ? `Account, ${label}` : 'Account'}
       trigger={
-        <span className="flex h-8 w-8 items-center justify-center border border-line hover:border-line-strong transition-colors">
+        <span className="flex h-11 w-11 lg:h-8 lg:w-8 items-center justify-center border border-line hover:border-line-strong transition-colors">
           {user?.picture ? (
             <img src={user.picture} alt="" className="h-full w-full object-cover" />
           ) : (

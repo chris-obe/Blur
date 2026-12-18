@@ -91,6 +91,7 @@ interface Props<T extends GallerySurfaceItem> {
   uploadSlot?: ReactNode;
   toolbarExtras?: ReactNode;
   contentSlot?: ReactNode;
+  statusSlot?: ReactNode;
   showCardDetails?: boolean;
   cardDecorations?: (item: T, index: number) => ReactNode;
   cardActions?: (item: T) => ReactNode;
@@ -112,9 +113,11 @@ interface Props<T extends GallerySurfaceItem> {
   onClosePhoto?: () => void;
 }
 
-interface View<T extends GallerySurfaceItem> {
-  list: Array<ViewEntry & { item: T }>;
-  index: number;
+const CARDS_PER_PAGE = 40;
+
+function photoTags(item: GallerySurfaceItem): string[] {
+  if (!Array.isArray(item.tags)) return [];
+  return item.tags.filter((tag) => typeof tag === 'string').map((tag) => tag.toLowerCase());
 }
 
 function toEntry<T extends GallerySurfaceItem>(item: T): ViewEntry & { item: T } {
@@ -153,6 +156,7 @@ export function GallerySurface<T extends GallerySurfaceItem>({
   uploadSlot,
   toolbarExtras,
   contentSlot,
+  statusSlot,
   showCardDetails = true,
   cardDecorations,
   cardActions,
@@ -161,7 +165,7 @@ export function GallerySurface<T extends GallerySurfaceItem>({
   ownerControls,
   activePhotoId,
   initialPhotoId,
-  emptyMessage = 'No images match these filters.',
+  emptyMessage = 'No photos yet.',
   renderImage,
   renderInfo,
   onOpenPhoto,
@@ -171,8 +175,8 @@ export function GallerySurface<T extends GallerySurfaceItem>({
   const [tags, setTags] = useState<string[]>([]);
   const [focals, setFocals] = useState<Set<number>>(new Set());
   const [apertures, setApertures] = useState<Set<number>>(new Set());
-  const [view, setView] = useState<View<T> | null>(null);
-  const openedInitialId = useRef<string | null>(null);
+  const [localPhotoId, setLocalPhotoId] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
   const anchors = useRef(new Map<string, HTMLElement>());
 
   const registerAnchor = useCallback((id: string, el: HTMLElement | null) => {
@@ -188,33 +192,41 @@ export function GallerySurface<T extends GallerySurfaceItem>({
         const cat = categoryForFormat(item.formatId);
         if (!cat || !formats.has(cat)) return false;
       }
-      if (tags.length > 0 && !tags.every((tag) => item.tags.includes(tag))) return false;
+      if (tags.length > 0) {
+        const values = photoTags(item);
+        if (!tags.every((tag) => values.includes(tag))) return false;
+      }
       if (focals.size > 0 && !focals.has(Number(item.focal))) return false;
       if (apertures.size > 0 && !apertures.has(Number(item.aperture))) return false;
       return true;
     });
   }, [apertures, enableFilters, focals, formats, items, tags]);
 
-  const allTags = useMemo(() => [...new Set(items.flatMap((item) => item.tags))].sort(), [items]);
+  const allTags = useMemo(() => [...new Set(items.flatMap(photoTags))].sort(), [items]);
   const focalOptions = useMemo(() => [...new Set(items.map((item) => Number(item.focal)).filter(Number.isFinite))].sort((a, b) => a - b), [items]);
   const apertureOptions = useMemo(() => [...new Set(items.map((item) => Number(item.aperture)).filter(Number.isFinite))].sort((a, b) => a - b), [items]);
   const visibleIds = useMemo(() => filtered.map((item) => item.id), [filtered]);
   const selectedCount = selection?.selectedIds.size ?? 0;
   const allSelected = !!selection && visibleIds.length > 0 && visibleIds.every((id) => selection.selectedIds.has(id));
-  const current = view ? view.list[view.index] : null;
-  const currentActiveId = activePhotoId ?? (current?.morph ? current.id : null);
+  // Route-backed views follow history. Embedded editors keep their own selection.
+  const photoId = onOpenPhoto ? initialPhotoId : localPhotoId;
+  // Forward can restore a photo after the viewer has changed filters on the grid.
+  const viewing = photoId && !visibleIds.includes(photoId) ? items : filtered;
+  const index = photoId ? viewing.findIndex((item) => item.id === photoId) : -1;
+  const open = index >= 0;
+  const entries = useMemo(() => open ? viewing.map(toEntry) : [], [viewing, open]);
+  const currentActiveId = activePhotoId ?? photoId;
+  const lastPage = Math.max(0, Math.ceil(filtered.length / CARDS_PER_PAGE) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const offset = currentPage * CARDS_PER_PAGE;
 
   useEffect(() => {
-    openedInitialId.current = null;
-  }, [initialPhotoId]);
+    setPage(0);
+  }, [formats, tags, focals, apertures]);
 
   useEffect(() => {
-    if (!initialPhotoId || openedInitialId.current === initialPhotoId || filtered.length === 0) return;
-    const index = filtered.findIndex((item) => item.id === initialPhotoId);
-    if (index < 0) return;
-    openedInitialId.current = initialPhotoId;
-    setView({ list: filtered.map(toEntry), index });
-  }, [filtered, initialPhotoId]);
+    if (index >= 0 && viewing === filtered) setPage(Math.floor(index / CARDS_PER_PAGE));
+  }, [index, viewing, filtered]);
 
   const toggleFormat = (id: CategoryId) =>
     setFormats((prev) => {
@@ -262,13 +274,12 @@ export function GallerySurface<T extends GallerySurfaceItem>({
       toggleSelection(item.id, event);
       return;
     }
-    onOpenPhoto?.(item);
-    const index = filtered.findIndex((entry) => entry.id === item.id);
-    setView({ list: filtered.map(toEntry), index: Math.max(0, index) });
-  }, [filtered, onOpenPhoto, selection, toggleSelection]);
+    if (onOpenPhoto) onOpenPhoto(item);
+    else setLocalPhotoId(item.id);
+  }, [onOpenPhoto, selection, toggleSelection]);
 
   const closeView = useCallback(() => {
-    setView(null);
+    setLocalPhotoId(null);
     onClosePhoto?.();
   }, [onClosePhoto]);
 
@@ -307,21 +318,32 @@ export function GallerySurface<T extends GallerySurfaceItem>({
         onSelectAll={setAllVisible}
       />
 
+      {statusSlot}
       {uploadSlot}
+
+      {!contentSlot && lastPage > 0 && (
+        <nav aria-label="Photo pages" className="flex flex-wrap items-center justify-center gap-3 border-b border-line px-4 py-3 text-xs">
+          <Button disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous page</Button>
+          <span aria-live="polite">{currentPage + 1} of {lastPage + 1}</span>
+          <Button disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>Next page</Button>
+        </nav>
+      )}
 
       {contentSlot ? (
         contentSlot
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 ? !statusSlot && (
         <div className="flex items-center justify-center px-6 py-20">
-          <div className="border border-line px-8 py-10 text-center text-xs text-muted">{emptyMessage}</div>
+          <div className="border border-line px-8 py-10 text-center text-xs text-muted">
+            {items.length ? 'No images match these filters.' : emptyMessage}
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {filtered.map((item, index) => (
+          {filtered.slice(offset, offset + CARDS_PER_PAGE).map((item, index) => (
             <GallerySurfaceCard
               key={item.id}
               item={item}
-              index={index}
+              index={offset + index}
               hidden={currentActiveId === item.id}
               selected={selection?.selectedIds.has(item.id) ?? false}
               selectable={!!selection}
@@ -339,11 +361,14 @@ export function GallerySurface<T extends GallerySurfaceItem>({
         </div>
       )}
 
-      {view && (
+      {open && (
         <PhotoLightbox
-          entries={view.list}
-          index={view.index}
-          onIndex={(index) => setView((currentView) => (currentView ? { ...currentView, index } : currentView))}
+          entries={entries}
+          index={index}
+          onIndex={(next) => {
+            if (onOpenPhoto) onOpenPhoto(viewing[next]);
+            else setLocalPhotoId(viewing[next].id);
+          }}
           onClose={closeView}
           getAnchorRect={getAnchorRect}
           renderImage={renderImage ? (entry, className) => renderImage(entry.item, className, 'lightbox') : undefined}
@@ -872,7 +897,7 @@ function GallerySurfaceCardInner<T extends GallerySurfaceItem>({
           <div className="label truncate">
             {item.camera} · {item.focal}mm
           </div>
-          <div className="label truncate opacity-70">{formatLabel(item.formatId)}</div>
+          <div className="label truncate">{formatLabel(item.formatId)}</div>
         </button>
       )}
     </div>

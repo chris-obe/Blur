@@ -10,7 +10,7 @@ import { Tooltip } from '../ui/Tooltip';
 const slotField =
   'h-8 w-16 border border-line bg-transparent px-1.5 text-xs outline-none focus:border-line-strong';
 const readOnlyField =
-  'flex h-8 min-w-0 items-center border border-line px-2 text-xs';
+  'flex min-h-8 min-w-0 items-center border border-line px-2 text-xs';
 
 // The systems currently plotted — lives in the Compare sidebar on desktop.
 export function SystemList() {
@@ -66,7 +66,7 @@ function SystemRow({
           <div className="truncate text-xs font-bold">{systemLabel(system)}</div>
           <div className="label mt-0.5 truncate">{detail}</div>
         </div>
-        <button type="button" onClick={onRemove} aria-label="Remove" className="flex h-8 w-8 items-center justify-center text-muted hover:text-fg">
+        <button type="button" onClick={onRemove} aria-label={`Remove ${systemLabel(system)}`} className="flex h-8 w-8 items-center justify-center text-muted hover:text-fg">
           <Trash2 size={15} strokeWidth={1.5} />
         </button>
       </div>
@@ -75,7 +75,7 @@ function SystemRow({
         <div className="min-w-0">
           <div className="label mb-1">Format</div>
           <div className={readOnlyField}>
-            <span className="truncate">{system.format.name} · {cropFactor(system.format).toFixed(1)}x</span>
+            <span className="min-w-0 break-words">{system.format.name} · {cropFactor(system.format).toFixed(1)}x</span>
           </div>
         </div>
         <label className="flex flex-col gap-1">
@@ -83,7 +83,7 @@ function SystemRow({
           <NumberField value={Math.round(system.focal)} onCommit={(n) => onUpdate({ focal: n })} min={1} className={slotField} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">ƒ/</span>
+          <span className="label">Aperture</span>
           <NumberField value={system.aperture} onCommit={(n) => onUpdate({ aperture: n })} min={0.7} step={0.1} className={slotField} />
         </label>
       </div>

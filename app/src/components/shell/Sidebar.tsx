@@ -97,11 +97,12 @@ export function Sidebar() {
     >
       <div
         className={[
-          'flex h-14 items-center border-b border-line',
-          collapsed ? 'justify-center px-2' : 'px-4',
+          'flex min-h-14 items-center border-b border-line py-2',
+          collapsed ? 'flex-col justify-center gap-1 px-2' : 'justify-between px-4',
         ].join(' ')}
       >
         <BrandMark className={collapsed ? 'text-base' : ''} />
+        <SidebarCollapseControl collapsed={collapsed} onToggle={() => setCollapsed((current) => !current)} />
       </div>
 
       <nav className="flex flex-col py-2">
@@ -110,7 +111,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Bottom: Admin/Settings nav, then a utility strip for theme + collapse */}
+      {/* Bottom: Admin/Settings nav, then a utility strip for theme */}
       <div className="mt-auto">
         <nav className="flex flex-col border-t border-line py-2">
           {footer.map((item) => (
@@ -124,7 +125,6 @@ export function Sidebar() {
           ].join(' ')}
         >
           <ThemeToggle />
-          <SidebarCollapseControl collapsed={collapsed} onToggle={() => setCollapsed((current) => !current)} />
         </div>
       </div>
     </aside>

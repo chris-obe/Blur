@@ -153,3 +153,9 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+body:has(dialog[open]) { overflow: hidden; }
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}

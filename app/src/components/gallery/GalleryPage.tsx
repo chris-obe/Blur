@@ -1,12 +1,11 @@
 import { useAuth0 } from '@auth0/auth0-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Send } from 'lucide-react';
 import { userTokenParams } from '../../auth/config';
 import {
   ApiError,
   getAccountGalleryAlbum,
-  getGalleryAlbum,
   getPublicEmbedTemplate,
   publishAccountGalleryPhoto,
   updateAccountGalleryAlbum,
@@ -16,7 +15,6 @@ import {
   type GalleryAlbumPhotoVisibility,
   type GalleryAlbumStatus,
 } from '../../lib/galleryApi';
-import { useClearCachedAccountImagesOnOwnerChange } from '../../lib/accountImageCache';
 import { suggestGalleryMetadata, type GalleryMetadataSuggestion } from '../../lib/galleryMetadata';
 import {
   GALLERY_UPLOAD_MAX_BYTES,
@@ -28,7 +26,7 @@ import type { GalleryItem, ViewEntry } from '../../lib/types';
 import { usePublicGalleryPhotos } from '../../hooks/usePublicGalleryPhotos';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useCatalog } from '../../store/CatalogProvider';
-import { useReactions } from '../../store/ReactionsProvider';
+import { useGalleryAlbumQuery } from '../../hooks/queries';
 import { CachedAccountImage } from './CachedAccountImage';
 import { EmbedCodeDialog } from '../embed/EmbedCodeDialog';
 import { normalizedFormatId } from './metadata/photoMetadataModel';
@@ -50,20 +48,17 @@ interface UploadPreviewState {
 
 interface GalleryPageProps {
   albumSlug?: string;
-  initialPhotoId?: string;
   closePath?: string;
 }
 
-export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPageProps = {}) {
+export function GalleryPage({ albumSlug, closePath = '/gallery' }: GalleryPageProps = {}) {
   const navigate = useNavigate();
+  const { photoId: initialPhotoId } = useParams();
   const { getAccessTokenSilently, isAuthenticated, loginWithRedirect, user } = useAuth0();
   const { cameras, lenses } = useCatalog();
-  const { registerCounts } = useReactions();
-  const publicGallery = usePublicGalleryPhotos({ enabled: !albumSlug });
+  const publicGallery = usePublicGalleryPhotos({ enabled: !albumSlug, incremental: true });
   const ownerKey = user?.sub ?? null;
   const [busy, setBusy] = useState(false);
-  const [items, setItems] = useState<GalleryItem[]>([]);
-  const [album, setAlbum] = useState<GalleryAlbum | null>(null);
   const [ownerAlbum, setOwnerAlbum] = useState<GalleryAlbum | null>(null);
   const [ownerAccessToken, setOwnerAccessToken] = useState<string | null>(null);
   const [ownerBusy, setOwnerBusy] = useState(false);
@@ -73,14 +68,17 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
   const [embedRequest, setEmbedRequest] = useState<EmbedRequest | null>(null);
   const [albumPassword, setAlbumPassword] = useState('');
   const [albumPasswordAttempt, setAlbumPasswordAttempt] = useState<{ value: string; nonce: number } | null>(null);
-  const [albumPasswordRequired, setAlbumPasswordRequired] = useState(false);
-  const [albumPasswordMessage, setAlbumPasswordMessage] = useState('');
+  const albumQuery = useGalleryAlbumQuery(albumSlug, albumPasswordAttempt);
+  const album = albumQuery.data?.album;
+  const albumError = albumQuery.error;
+  const albumPasswordRequired = albumError instanceof ApiError &&
+    !!(albumError.body as { requiresPassword?: boolean } | null)?.requiresPassword;
+  const albumPasswordMessage = albumPasswordAttempt && albumPasswordAttempt.value === albumPassword.trim()
+    ? albumError?.message : '';
   const [uploadPreview, setUploadPreview] = useState<UploadPreviewState | null>(null);
   const [uploadError, setUploadError] = useState('');
   const [uploadPublishLabel, setUploadPublishLabel] = useState('');
   const objectUrl = useRef<string | null>(null);
-
-  useClearCachedAccountImagesOnOwnerChange(ownerKey);
 
   const loadOwnerAlbum = useCallback(async () => {
     if (!albumSlug || !isAuthenticated) {
@@ -95,54 +93,6 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
     setOwnerAlbum(data.album);
     return data.album;
   }, [albumSlug, getAccessTokenSilently, isAuthenticated]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!albumSlug) {
-      setAlbum(null);
-      setItems(publicGallery.photos);
-      return;
-    }
-
-    setAlbum(null);
-    setItems([]);
-    getGalleryAlbum(albumSlug, { password: albumPasswordAttempt?.value ?? undefined })
-      .then((data) => {
-        if (cancelled) return;
-        setAlbumPasswordRequired(false);
-        setAlbumPasswordMessage('');
-        setAlbum(data.album);
-        setItems(data.photos);
-        registerCounts(data.photos);
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        if (error instanceof ApiError) {
-          const body = typeof error.body === 'object' && error.body != null ? error.body as { requiresPassword?: unknown } : null;
-          if (body?.requiresPassword) {
-            setAlbumPasswordRequired(true);
-            setAlbumPasswordMessage(albumPasswordAttempt?.value ? error.message : 'Album password required');
-            setAlbum(null);
-            setItems([]);
-            registerCounts([]);
-            return;
-          }
-        }
-        setAlbum(null);
-        setItems([]);
-        registerCounts([]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [albumPasswordAttempt, albumSlug, publicGallery.photos, registerCounts]);
-
-  useEffect(() => {
-    if (albumSlug) return;
-    setAlbum(null);
-    setItems(publicGallery.photos);
-  }, [albumSlug, publicGallery.photos]);
 
   useEffect(() => {
     let cancelled = false;
@@ -177,15 +127,6 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
     };
   }, []);
 
-  useEffect(() => {
-    setAlbumPassword('');
-    setAlbumPasswordAttempt(null);
-    setAlbumPasswordRequired(false);
-    setAlbumPasswordMessage('');
-    setSelectedPhotoIds(new Set());
-    setSelectionAnchorId(null);
-  }, [albumSlug]);
-
   const revokeUploadPreview = () => {
     if (objectUrl.current) {
       URL.revokeObjectURL(objectUrl.current);
@@ -196,7 +137,9 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
   useEffect(() => revokeUploadPreview, []);
 
   const activeAlbum = ownerAlbum ?? album;
-  const displayItems = useMemo(() => ownerAlbum?.photos ?? items, [items, ownerAlbum]);
+  const displayItems: GalleryItem[] = albumSlug
+    ? ownerAlbum?.photos ?? albumQuery.data?.photos ?? []
+    : publicGallery.photos;
   const activePhoto = initialPhotoId ? displayItems.find((item) => item.id === initialPhotoId) : null;
   useDocumentTitle(albumSlug
     ? ['Albums', activeAlbum?.title ?? (albumPasswordRequired ? 'Protected album' : null), activePhoto?.title]
@@ -352,6 +295,17 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
   };
 
   const canShowGallery = !albumSlug || !albumPasswordRequired || !!activeAlbum;
+  const loading = albumSlug ? !ownerAlbum && albumQuery.isPending : publicGallery.loading;
+  const failed = albumSlug ? !ownerAlbum && albumQuery.isError : !!publicGallery.error;
+  const missingAlbum = albumSlug && albumError instanceof ApiError && albumError.status === 404;
+  const missingPhoto = initialPhotoId && !activePhoto && !failed && !loading;
+  const collection = albumSlug ? 'album' : 'gallery';
+  let status: string | null = null;
+  if (missingAlbum && failed) status = 'Album not found.';
+  else if (failed) status = displayItems.length ? 'Could not load all photos.' : `Could not load the ${collection}.`;
+  else if (loading && initialPhotoId && !activePhoto) status = 'Finding photo…';
+  else if (loading) status = displayItems.length ? 'Loading more photos…' : `Loading ${collection}…`;
+  else if (missingPhoto) status = 'Photo not found in this collection.';
   const protectedLabel = activeAlbum
     ? activeAlbum.hasPassword ? 'Protected album' : isOwnerAlbum ? 'Your album' : 'Album'
     : undefined;
@@ -360,7 +314,13 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
     <div className="flex min-h-0 flex-col">
       {albumSlug && albumPasswordRequired && !activeAlbum && (
         <section className="border-b border-line px-6 py-8">
-          <div className="max-w-md space-y-4">
+          <form
+            className="max-w-md space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (albumPassword.trim()) setAlbumPasswordAttempt({ value: albumPassword.trim(), nonce: Date.now() });
+            }}
+          >
             <div>
               <div className="label mb-2">Protected album</div>
               <h2 className="text-2xl font-bold tracking-tight">Enter album password</h2>
@@ -373,22 +333,19 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
               <input
                 type="password"
                 value={albumPassword}
-                onChange={(event) => {
-                  setAlbumPassword(event.target.value);
-                  setAlbumPasswordMessage('');
-                }}
+                onChange={(event) => setAlbumPassword(event.target.value)}
                 className="h-10 w-full border border-line bg-transparent px-3 text-sm outline-none focus:border-line-strong"
               />
             </label>
-            {albumPasswordMessage && <div className="text-xs text-muted">{albumPasswordMessage}</div>}
+            {albumPasswordMessage && <div role="alert" className="text-xs text-muted">{albumPasswordMessage}</div>}
             <Button
               variant="solid"
-              onClick={() => setAlbumPasswordAttempt({ value: albumPassword.trim(), nonce: Date.now() })}
+              type="submit"
               disabled={!albumPassword.trim()}
             >
               Unlock album
             </Button>
-          </div>
+          </form>
         </section>
       )}
 
@@ -402,13 +359,21 @@ export function GalleryPage({ albumSlug, initialPhotoId, closePath }: GalleryPag
           enableReactions={!albumSlug}
           uploadSlot={!albumSlug ? <UploadBox onFile={onFile} busy={busy} /> : undefined}
           initialPhotoId={initialPhotoId}
-          onOpenPhoto={(item) => {
-            if (albumSlug) navigate(`/g/${encodeURIComponent(albumSlug)}/photo/${encodeURIComponent(item.id)}`);
-            else navigate(`/gallery/photo/${encodeURIComponent(item.id)}`);
-          }}
-          onClosePhoto={() => {
-            if (closePath && initialPhotoId) navigate(closePath, { replace: true });
-          }}
+          statusSlot={status && (
+            <div role={failed || missingPhoto ? 'alert' : 'status'} className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4 text-sm">
+              {status}
+              {failed && !missingAlbum && (
+                <Button onClick={() => void (albumSlug ? albumQuery.refetch() : publicGallery.reload())}>Retry</Button>
+              )}
+              {missingPhoto && <Button onClick={() => navigate(closePath, { replace: true })}>Back to {collection}</Button>}
+              {missingAlbum && <Button onClick={() => navigate('/gallery')}>Open gallery</Button>}
+            </div>
+          )}
+          emptyMessage={`No photos in this ${collection} yet.`}
+          onOpenPhoto={(item) => navigate(`${closePath}/photo/${encodeURIComponent(item.id)}`, {
+            replace: !!initialPhotoId,
+          })}
+          onClosePhoto={() => navigate(closePath, { replace: true })}
           selection={isOwnerAlbum ? {
             selectedIds: selectedPhotoIds,
             anchorId: selectionAnchorId,
