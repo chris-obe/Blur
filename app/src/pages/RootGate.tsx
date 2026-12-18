@@ -1,53 +1,25 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import { useAuth0 } from '@auth0/auth0-react';
-import { Splash, type SplashStatus } from '../components/landing/Splash';
-import { Landing } from './Landing';
-import { getLastRoute, getRememberedName, markVisited, rememberName } from '../lib/lastRoute';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { PRIMARY_NAV } from '../components/shell/navItems';
+import { FeatureFlagsPending, useFeatureFlags } from '../store/FeatureFlagsProvider';
 
-// Set once per full page load. A client-side navigation back to `/` (e.g. the
-// user clicking the brand) therefore skips the splash and shows the landing
-// directly — the splash is only for the initial cold entry.
-let hasColdLoaded = false;
+const LandingGate = lazy(() => import('./LandingGate'));
 
-// The `/` gate. On cold load it shows the splash while Auth0 rehydrates; an
-// authenticated session is greeted and redirected into the app (last route),
-// everyone else lands on the marketing page.
 export function RootGate() {
-  const { isLoading, isAuthenticated, user } = useAuth0();
-  const navigate = useNavigate();
-  const [coldLoad] = useState(() => !hasColdLoaded);
-  const [showSplash, setShowSplash] = useState(coldLoad);
+  const { ready, isEnabled } = useFeatureFlags();
+  const { isLoading } = useAuth0();
+  const [params] = useSearchParams();
 
-  useEffect(() => {
-    hasColdLoaded = true;
-  }, []);
-
-  // Keep a display name around so a logged-out returner still gets "Welcome back".
-  useEffect(() => {
-    if (isAuthenticated) rememberName(user?.name ?? user?.nickname ?? null);
-  }, [isAuthenticated, user]);
-
-  const status: SplashStatus = isLoading ? 'pending' : isAuthenticated ? 'authed' : 'anon';
-
-  const finishSplash = () => {
-    if (isAuthenticated) {
-      markVisited();
-      navigate(getLastRoute(), { replace: true });
-      return;
-    }
-    setShowSplash(false);
-  };
-
-  if (showSplash) {
-    return (
-      <Splash
-        status={status}
-        name={user?.name ?? user?.nickname ?? getRememberedName()}
-        onFinish={finishSplash}
-      />
-    );
+  // Let Auth0 consume the callback and restore its requested destination first.
+  if (isLoading && params.has('state') && (params.has('code') || params.has('error'))) {
+    return <div role="status">Signing in…</div>;
+  }
+  if (!ready) return <FeatureFlagsPending />;
+  if (isEnabled('landing')) {
+    return <Suspense fallback={null}><LandingGate /></Suspense>;
   }
 
-  return <Landing />;
+  const first = PRIMARY_NAV.find(({ featureFlag }) => !featureFlag || isEnabled(featureFlag));
+  return <Navigate replace to={first?.to ?? (isEnabled('settings') ? '/settings' : '/compare')} />;
 }

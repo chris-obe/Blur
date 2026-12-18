@@ -22,6 +22,7 @@ for (const engine of [chromium, webkit]) {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     let galleryEnabled = true;
+    let overrides = { landing: true };
     let catalogRequests = 0;
     const galleryRequests = [];
     await page.route('**/*', async (route) => {
@@ -39,7 +40,7 @@ for (const engine of [chromium, webkit]) {
       if (!path.startsWith('/api/')) return route.fulfill({ path: dist + '/index.html' });
       if (path === '/api/feature-flags') {
         if (!galleryEnabled) await new Promise((resolve) => setTimeout(resolve, 300));
-        return json({ flags: { gallery: galleryEnabled } });
+        return json({ flags: { gallery: galleryEnabled, ...overrides } });
       }
       if (path === '/api/gallery') {
         galleryRequests.push(url);
@@ -105,7 +106,22 @@ for (const engine of [chromium, webkit]) {
     await page.getByText(/This embed has no photos/).waitFor();
     assert.equal(catalogRequests, beforeEmbed);
 
-    await go('/compare');
+    overrides = { compare: false, albums: false };
+    await go('/');
+    await page.waitForURL(origin + '/gallery');
+    assert.equal(await page.locator('header').getByRole('button', { name: /host.*albums/i }).count(), 0);
+
+    // Missing landing flag also covers an older flags endpoint during rollout.
+    overrides = {};
+    await page.setViewportSize({ width: 320, height: 844 });
+    await go('/');
+    await page.waitForURL(origin + '/compare');
+    const header = page.locator('header').first();
+    await header.getByRole('button', { name: /^sign in$/i }).waitFor();
+    await header.getByRole('button', { name: /host albums/i }).waitFor();
+    assert(await header.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    assert.equal(await page.locator('nav:visible a').first().getAttribute('href'), '/compare');
+    await page.setViewportSize({ width: 390, height: 844 });
     const fallback = page.waitForResponse(origin + '/catalog.fallback.json');
     const frame = page.locator('.compare-tools button').first().locator('div.border').first();
     assert(await frame.evaluate((el) => {

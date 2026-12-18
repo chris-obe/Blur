@@ -287,10 +287,10 @@ export function Landing() {
 function LandingHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-6">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-2 sm:px-6">
         {/* Non-linking wordmark: we are already home. */}
         <span className="text-lg font-bold tracking-tight">blur</span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <ThemeToggle />
           <UserMenu />
         </div>

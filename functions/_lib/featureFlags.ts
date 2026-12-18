@@ -1,36 +1,16 @@
 import type { GalleryEnv } from './gallery';
 
-export const FEATURE_FLAGS = [
-  { key: 'gallery', label: 'Gallery', routeSummary: '/, /gallery/photo/*, /g/*' },
-  { key: 'albums', label: 'Albums', routeSummary: '/albums, /albums/*' },
-  { key: 'compare', label: 'Compare', routeSummary: '/compare' },
-  { key: 'kit', label: 'My Kit', routeSummary: '/kit' },
-  { key: 'suggestions', label: 'Suggestions', routeSummary: '/suggestions' },
-  { key: 'settings', label: 'Settings', routeSummary: '/settings' },
-] as const;
-
-export type FeatureFlagKey = typeof FEATURE_FLAGS[number]['key'];
+import {
+  DEFAULT_FEATURE_FLAGS, FEATURE_FLAG_DEFINITIONS as FEATURE_FLAGS, isFeatureFlagKey,
+  type FeatureFlagKey, type FeatureFlagRecord,
+} from '../../shared/featureFlags';
+export { FEATURE_FLAGS, isFeatureFlagKey, type FeatureFlagKey, type FeatureFlagRecord };
 
 export interface FeatureFlagRow {
   key: string;
   enabled: number;
   updated_at: string;
   updated_by: string | null;
-}
-
-export interface FeatureFlagRecord {
-  key: FeatureFlagKey;
-  label: string;
-  routeSummary: string;
-  enabled: boolean;
-  updatedAt: string | null;
-  updatedBy: string | null;
-}
-
-const FLAG_KEYS = new Set<string>(FEATURE_FLAGS.map((flag) => flag.key));
-
-export function isFeatureFlagKey(value: string): value is FeatureFlagKey {
-  return FLAG_KEYS.has(value);
 }
 
 export async function loadFeatureFlags(env: Pick<GalleryEnv, 'GALLERY_DB'>): Promise<FeatureFlagRecord[]> {
@@ -42,7 +22,7 @@ export async function loadFeatureFlags(env: Pick<GalleryEnv, 'GALLERY_DB'>): Pro
     const row = byKey.get(flag.key);
     return {
       ...flag,
-      enabled: row ? row.enabled === 1 : true,
+      enabled: row ? row.enabled === 1 : DEFAULT_FEATURE_FLAGS[flag.key],
       updatedAt: row?.updated_at ?? null,
       updatedBy: row?.updated_by ?? null,
     };
@@ -83,13 +63,4 @@ async function ensureFeatureFlags(env: Pick<GalleryEnv, 'GALLERY_DB'>) {
       updated_by TEXT
     )`,
   ).run();
-
-  const now = new Date().toISOString();
-  for (const flag of FEATURE_FLAGS) {
-    await env.GALLERY_DB.prepare(
-      'INSERT OR IGNORE INTO app_feature_flags (key, enabled, updated_at, updated_by) VALUES (?, 1, ?, ?)',
-    )
-      .bind(flag.key, now, 'default')
-      .run();
-  }
 }

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-// The "blur" wordmark: links home (Gallery) and racks focus (optical blur) on hover.
+// The "blur" wordmark: links home and racks focus (optical blur) on hover.
 export function BrandMark({ className = '' }: { className?: string }) {
   return (
     <Link

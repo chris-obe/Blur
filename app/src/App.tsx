@@ -11,7 +11,7 @@ import { EmbedPhoto } from './pages/EmbedPhoto';
 import { EmbedGallery } from './pages/EmbedGallery';
 import { FeatureFlagGate } from './store/FeatureFlagsProvider';
 
-// Route-level code splitting: the gallery (default route) stays eager; the
+// Route-level code splitting: the gallery stays eager; the
 // heavier screens — Admin (~3k lines), Compare (visx), Albums (editor +
 // metadata grid), Settings, Suggestions, MyKit — load on navigation so
 // anonymous gallery visitors never download them.

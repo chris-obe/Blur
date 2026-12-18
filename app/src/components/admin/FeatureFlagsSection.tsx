@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { Button } from '../ui/Button';
 import {
+  DEFAULT_FEATURE_FLAGS,
   FEATURE_FLAG_DEFINITIONS,
   type FeatureFlagMap,
   type FeatureFlagRecord,
@@ -128,7 +129,7 @@ export function FeatureFlagsSection({
 
 function flagsToDraft(flags: FeatureFlagRecord[]): FeatureFlagMap {
   return FEATURE_FLAG_DEFINITIONS.reduce((draft, definition) => {
-    draft[definition.key] = flags.find((flag) => flag.key === definition.key)?.enabled ?? true;
+    draft[definition.key] = flags.find((flag) => flag.key === definition.key)?.enabled ?? DEFAULT_FEATURE_FLAGS[definition.key];
     return draft;
   }, {} as FeatureFlagMap);
 }

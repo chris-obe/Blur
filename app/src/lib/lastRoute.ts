@@ -6,7 +6,7 @@ const LAST_ROUTE_KEY = 'blur.lastRoute';
 const VISITED_KEY = 'blur.visited';
 const LAST_NAME_KEY = 'blur.lastName';
 
-const DEFAULT_APP_ROUTE = '/gallery';
+const DEFAULT_APP_ROUTE = '/compare';
 
 function safeGet(key: string): string | null {
   try {

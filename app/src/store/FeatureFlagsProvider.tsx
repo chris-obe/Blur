@@ -64,21 +64,24 @@ export function useFeatureFlags() {
   return context;
 }
 
-export function FeatureFlagGate({ flag, children }: { flag: FeatureFlagKey; children: ReactNode }) {
-  const { isEnabled, ready, loading, refresh } = useFeatureFlags();
+export function FeatureFlagsPending() {
+  const { loading, refresh } = useFeatureFlags();
+  return (
+    <div className="grid h-full place-content-center gap-4 p-6 text-sm" role="status">
+      {loading ? 'Loading…' : (
+        <>
+          <p>We couldn’t check which screens are available.</p>
+          <Button onClick={() => void refresh()}>Try again</Button>
+        </>
+      )}
+    </div>
+  );
+}
 
-  if (!ready) {
-    return (
-      <div className="grid h-full place-content-center gap-4 p-6 text-sm" role="status">
-        {loading ? 'Loading…' : (
-          <>
-            <p>We couldn’t check which screens are available.</p>
-            <Button onClick={() => void refresh()}>Try again</Button>
-          </>
-        )}
-      </div>
-    );
-  }
+export function FeatureFlagGate({ flag, children }: { flag: FeatureFlagKey; children: ReactNode }) {
+  const { isEnabled, ready } = useFeatureFlags();
+
+  if (!ready) return <FeatureFlagsPending />;
 
   if (!isEnabled(flag)) {
     const definition = FEATURE_FLAG_DEFINITIONS.find((item) => item.key === flag);
