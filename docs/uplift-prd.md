@@ -42,3 +42,11 @@ Issue numbers match the initial audit at a401b8b. Each story can be verified ind
 Keep optically significant calculations in the engine and existing matching helpers. Use the existing query cache and cursor contract. Distinguish the thumbnail lifecycle from full image display. Keep the viewport within the app shell. Maintain separate owner, approved-gallery and protected-album paths. Do not install a new identity provider, introduce a new gallery, redesign the brand, or persist private drafts to shared browser storage.
 
 Verify changes locally with synthetic accounts, photos and delayed or failed responses. Record the environments and limitations alongside the results. The release target is the fork's master branch. No data migration, remote writes to user libraries, or separate deployment is part of this work.
+
+## Running the checks locally
+
+Use Node 24. From the repository root run `npm run build` to install locked app dependencies, type-check the client and build the production bundle. Run `npm test` for optics, catalogue validation, transactional album fixtures, gallery pagination and the Pages Functions type check. Once per Playwright version install the browsers with `cd app && npx playwright install chromium webkit`. Back at the root run `npm run test:browser` after building. The browser test intercepts all traffic and serves the build from disk.
+
+The browser suite covers landing request limits, deep links, Back, Escape, delayed screen settings, empty embeds, catalogue fallback and keyboard inspection of plotted systems at seven widths with examples open and closed. The database tests run against SQLite with simulated D1 parameter limits. These checks do not certify a live identity provider, database or object store.
+
+The owner upload and cache checks require a separate local signed-in fixture. Open a 40-photo album with an empty browser cache. Check for 40 thumbnail requests and zero full images. Reload and check for zero repeat image requests. Edit a title and add a file. Confirm only the private file was posted. Cancel Reload and navigation and verify the draft survives. Force a photo update failure midway through Save. Check the count of completed updates and retry the remaining changes. Album membership and settings commit together. Photo metadata writes commit individually before that transaction.

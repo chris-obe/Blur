@@ -12,6 +12,8 @@
     "catalog:worker:deploy": "npx wrangler@latest deploy --config workers/catalog-sync/wrangler.toml",
     "gallery:migrate-seed": "node scripts/migrate-gallery-seed.mjs",
     "build": "cd app && npm ci && npm run build",
-    "preview": "cd app && bun run preview"
+    "preview": "cd app && bun run preview",
+    "test": "node engine/selftest.mjs && npm run catalog:check && node scripts/test-albums.mjs && node --experimental-strip-types --test scripts/test-gallery-pagination.mjs && app/node_modules/.bin/tsc -p app/tsconfig.functions.json",
+    "test:browser": "node app/scripts/test-browser.mjs"
   }
 }
