@@ -238,7 +238,7 @@ function Inner({
             stroke="var(--line)"
             tickStroke="var(--line)"
             tickFormat={(v) => `${v}%`}
-            tickLabelProps={() => ({ fill: 'var(--muted)', fontSize: 10, dx: -4, dy: 3, textAnchor: 'end' })}
+            tickLabelProps={() => ({ fill: 'var(--muted)', fontSize: 11, dx: -4, dy: 3, textAnchor: 'end' })}
           />
           <AxisBottom
             top={innerH}
@@ -247,7 +247,7 @@ function Inner({
             stroke="var(--line)"
             tickStroke="var(--line)"
             tickFormat={(v) => tickFmt(v as number)}
-            tickLabelProps={() => ({ fill: 'var(--muted)', fontSize: 10, dy: 2, textAnchor: 'middle' })}
+            tickLabelProps={() => ({ fill: 'var(--muted)', fontSize: 11, dy: 2, textAnchor: 'middle' })}
           />
           <foreignObject x={-38} y={innerH + 7} width={18} height={18} pointerEvents="none">
             <div className="flex h-[18px] w-[18px] items-center justify-center text-muted">
@@ -830,7 +830,7 @@ function ChartToolTrigger({ icon, label, active }: { icon: ReactNode; label: str
     <div
       className={[
         'inline-flex h-9 items-center gap-2 border px-2.5 text-xs transition-colors',
-        active ? 'border-fg bg-bg/95 text-fg' : 'border-line bg-bg/95 text-muted hover:border-line-strong hover:text-fg',
+        active ? 'border-fg bg-bg/95 text-fg' : 'border-[var(--control-edge)] bg-bg/95 text-muted hover:border-line-strong hover:text-fg',
       ].join(' ')}
     >
       {icon}

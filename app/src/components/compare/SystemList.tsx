@@ -10,7 +10,7 @@ import { Tooltip } from '../ui/Tooltip';
 const slotField =
   'h-8 w-16 border border-line bg-transparent px-1.5 text-xs outline-none focus:border-line-strong';
 const readOnlyField =
-  'flex min-h-[var(--control-size)] min-w-0 items-center border border-line px-2 text-xs';
+  'flex min-h-[max(36px,var(--control-size))] min-w-0 items-center border border-line px-2 text-xs';
 
 // The systems currently plotted — lives in the Compare sidebar on desktop.
 export function SystemList() {

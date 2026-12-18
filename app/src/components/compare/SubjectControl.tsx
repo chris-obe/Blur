@@ -69,7 +69,7 @@ export function SubjectControl({
         closeOnClick={false}
         trigger={
           <Tooltip tip="compareFraming" side="bottom" align="start">
-            <div className="inline-flex h-9 items-center gap-2 border border-line px-2.5 text-xs transition-colors hover:border-line-strong">
+            <div className="inline-flex h-9 items-center gap-2 border border-[var(--control-edge)] px-2.5 text-xs transition-colors hover:border-line-strong">
               <SubjectPresetGlyph presetId={selectedPreset?.id} size={14} />
               <span className="label">Frame</span>
               <span className="font-bold">{selectedPreset?.label ?? `${fmtDist(width)} wide`}</span>
@@ -125,7 +125,7 @@ export function SubjectControl({
         className="w-72"
         trigger={
           <Tooltip tip="comparePositionMode" side="bottom" align="start">
-            <div className="inline-flex h-9 items-center gap-2 border border-line px-2.5 text-xs transition-colors hover:border-line-strong">
+            <div className="inline-flex h-9 items-center gap-2 border border-[var(--control-edge)] px-2.5 text-xs transition-colors hover:border-line-strong">
               <Crosshair size={14} strokeWidth={1.6} />
               <span className="label">Mode</span>
               <span className="font-bold">{manual ? 'Fixed position' : 'Match framing'}</span>
@@ -250,7 +250,7 @@ function BackgroundRangeControl({
       closeOnClick={false}
       trigger={
         <Tooltip tip="compareBgAxisSummary" side="bottom" align="end">
-          <div className="inline-flex h-9 items-center gap-2 border border-line px-2.5 text-xs transition-colors hover:border-line-strong">
+          <div className="inline-flex h-9 items-center gap-2 border border-[var(--control-edge)] px-2.5 text-xs transition-colors hover:border-line-strong">
             <SlidersHorizontal size={14} strokeWidth={1.6} />
             <span className="label">BG</span>
             <span className="font-bold">{backgroundRangeLabel(normalized)}</span>

@@ -107,6 +107,16 @@ for (const engine of [chromium, webkit]) {
 
     await go('/compare');
     const fallback = page.waitForResponse(origin + '/catalog.fallback.json');
+    const frame = page.locator('.compare-tools button').first().locator('div.border').first();
+    assert(await frame.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--control-edge)';
+      document.body.append(probe);
+      const matches = getComputedStyle(probe).color === style.borderTopColor;
+      probe.remove();
+      return matches;
+    }), 'Framing selector lost its control border');
     const choose = button('Choose camera and lens');
     const target = await choose.boundingBox();
     assert(target && target.height >= 44 && target.y + target.height < 790);

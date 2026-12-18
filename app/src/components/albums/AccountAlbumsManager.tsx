@@ -1329,7 +1329,7 @@ function AlbumViewer({
     <>
       {mediaHealthSlot}
       {editing && editorSurface === 'photos' && (
-        <div className="pt-3 xl:px-4">
+        <div className={albumPhotos.length ? 'hidden pt-3 sm:block xl:px-4' : 'pt-3 xl:px-4'}>
           <AlbumDropZone
             empty={albumPhotos.length === 0}
             busy={busy}
@@ -1456,7 +1456,7 @@ function AlbumViewer({
           <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-4">
             <h3 className="min-w-0 basis-full [overflow-wrap:anywhere] text-2xl font-bold tracking-tight sm:basis-auto sm:text-3xl">{headerTitle}</h3>
             <div className="h-px min-w-6 flex-1 bg-line" />
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-4">
               <AlbumEditorModeSwitch
                 visible={editing}
                 surface={editorSurface}
@@ -1475,7 +1475,8 @@ function AlbumViewer({
 
         <div
           className={[
-            'grid min-h-0 grid-cols-1 gap-3 xl:flex-1 xl:gap-4 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] xl:grid-cols-[var(--album-detail-columns)] xl:overflow-hidden',
+            !albumRailOpen && !optionsRailOpen ? 'grid-cols-2 sm:grid-cols-1' : 'grid-cols-1',
+            'grid min-h-0 gap-2 sm:gap-3 xl:flex-1 xl:gap-4 xl:transition-[grid-template-columns] xl:duration-500 xl:ease-[cubic-bezier(0.22,1,0.36,1)] xl:grid-cols-[var(--album-detail-columns)] xl:overflow-hidden',
           ].join(' ')}
           style={{ '--album-detail-columns': gridColumns } as CSSProperties}
         >
@@ -1489,7 +1490,7 @@ function AlbumViewer({
             />
           </AlbumDetailRail>
 
-          <div className="order-last min-w-0 xl:order-none xl:min-h-0 xl:overflow-y-auto xl:[scrollbar-gutter:stable]">
+          <div className="order-last col-span-full min-w-0 xl:order-none xl:col-span-1 xl:min-h-0 xl:overflow-y-auto xl:[scrollbar-gutter:stable]">
             <GallerySurface
               items={detailItems}
               enableReactions={false}

@@ -54,8 +54,9 @@
   --line-strong: #fafafa;
 }
 
-* {
-  border-color: var(--line);
+/* Keep the fallback below component, hover and focus border utilities. */
+@layer base {
+  * { border-color: var(--line); }
 }
 
 html,
