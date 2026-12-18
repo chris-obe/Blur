@@ -60,14 +60,15 @@ export function LensMultiSelect({ lenses, ownedCatalogIds, value, onChange, plac
     <div ref={ref} className="relative">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between border border-line bg-transparent px-2 py-1.5 text-xs outline-none hover:border-line-strong"
+        className="control-target flex w-full items-center justify-between border border-line bg-transparent px-2 py-1.5 text-xs outline-none hover:border-line-strong"
       >
         <span className={value.size ? '' : 'text-muted'}>{triggerText}</span>
         <ChevronDown size={14} strokeWidth={1.5} className="text-muted" />
       </button>
       {open && (
-        <div className="absolute z-50 mt-1 max-h-72 w-full overflow-hidden border border-line bg-surface">
+        <div className="absolute z-50 mt-1 w-full overflow-hidden border border-line bg-surface">
           <div className="border-b border-line p-2">
             <input
               autoFocus
@@ -91,7 +92,7 @@ export function LensMultiSelect({ lenses, ownedCatalogIds, value, onChange, plac
                       type="button"
                       disabled={owned}
                       onClick={() => toggle(l.id)}
-                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-faint disabled:opacity-50"
+                      className="control-target flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-faint disabled:opacity-50"
                     >
                       <span
                         className={[

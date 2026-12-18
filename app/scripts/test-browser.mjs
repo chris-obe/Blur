@@ -67,9 +67,17 @@ for (const engine of [chromium, webkit]) {
     for (const path of ['/gallery', '/g/demo']) {
       if (path !== '/gallery') await go(path + '/photo/p0');
       await page.getByRole('dialog').waitFor();
-      await page.keyboard.press('Tab');
-      assert(await page.evaluate(() => !!document.activeElement.closest('dialog')));
-      // WebKit tabs to the format selector, where the arrow keys edit the selection.
+      for (const key of ['Tab', 'Shift+Tab', 'Shift+Tab', 'Tab']) {
+        await page.keyboard.press(key);
+        assert(await page.evaluate(() => !!document.activeElement.closest('dialog')));
+      }
+      const equivalent = page.getByRole('button', { name: /^Equivalent on,/ });
+      await equivalent.click();
+      await page.getByRole('textbox', { name: 'Search Equivalent on' }).fill('micro');
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor();
+      assert.equal(await equivalent.getAttribute('aria-expanded'), 'false');
+      assert(await equivalent.evaluate((e) => e === document.activeElement));
       await page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).press('ArrowRight');
       await page.waitForURL(origin + path + '/photo/p1');
       await page.reload();
@@ -98,6 +106,13 @@ for (const engine of [chromium, webkit]) {
     assert.equal(catalogRequests, beforeEmbed);
 
     await go('/compare');
+    const fallback = page.waitForResponse(origin + '/catalog.fallback.json');
+    const choose = button('Choose camera and lens');
+    const target = await choose.boundingBox();
+    assert(target && target.height >= 44 && target.y + target.height < 790);
+    await choose.click();
+    assert((await fallback).ok());
+    await page.waitForFunction(() => document.activeElement?.textContent.includes('Select camera'));
     await button('Manual').click();
     await button('Add to compare').click();
     const plot = page.locator('svg[role=slider]');
@@ -118,9 +133,6 @@ for (const engine of [chromium, webkit]) {
         if (open) await button('Gallery examples').click();
       }
     }
-    const fallback = page.waitForResponse(origin + '/catalog.fallback.json');
-    await button('Camera + lens').click();
-    assert((await fallback).ok());
     assert.deepEqual(errors, []);
     console.log(engine.name(), 'passed landing, gallery, public album, flags, embed and Compare');
   } finally {

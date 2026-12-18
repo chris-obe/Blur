@@ -338,7 +338,9 @@ export function GallerySurface<T extends GallerySurfaceItem>({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 p-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className={filterMode === 'compact'
+          ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,10.5rem),1fr))] gap-3 py-4 xl:px-4'
+          : 'grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:p-6 lg:grid-cols-4 xl:grid-cols-5'}>
           {filtered.slice(offset, offset + CARDS_PER_PAGE).map((item, index) => (
             <GallerySurfaceCard
               key={item.id}
@@ -431,9 +433,9 @@ function GallerySurfaceToolbar({
   const compact = filterMode === 'compact';
 
   return (
-    <div className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
-      <div className="flex flex-col gap-3 px-6 py-4">
-        <div className={compact ? 'flex min-w-0 items-center justify-between gap-3' : 'flex flex-wrap items-center justify-between gap-3'}>
+    <div className={`${compact ? 'relative xl:sticky' : 'sticky'} top-0 z-30 border-b border-line bg-bg/95 backdrop-blur`}>
+      <div className={`flex flex-col gap-3 py-4 ${compact ? 'xl:px-4' : 'px-4 sm:px-6'}`}>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           {enableFilters
             ? compact
               ? (
@@ -458,7 +460,7 @@ function GallerySurfaceToolbar({
               )
               : <FormatFilter selected={formats} onToggle={toggleFormat} />
             : <span className="label">Images</span>}
-          <div className={compact ? 'flex shrink-0 items-center gap-2' : 'flex flex-wrap items-center gap-2'}>
+          <div className="flex flex-wrap items-center gap-2">
             {ownerControls?.visibility && (
               <GalleryVisibilityDropdown
                 value={ownerControls.visibility.value}
@@ -486,14 +488,14 @@ function GallerySurfaceToolbar({
                 Embed album
               </Button>
             )}
-            <span className="label">{resultCount} images</span>
+            <span className={compact ? 'label' : 'label hidden sm:block'}>{resultCount} {resultCount === 1 ? 'image' : 'images'}</span>
           </div>
         </div>
-        <div className={compact ? 'flex min-w-0 items-center justify-between gap-3' : 'flex flex-wrap items-center justify-between gap-3'}>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           {enableFilters
             ? compact
               ? (
-                <div className="min-w-0 flex-1 overflow-x-auto">
+                <div className="min-w-0 max-w-full overflow-x-auto empty:hidden">
                   <CompactFilterChips
                     formats={formats}
                     onToggleFormat={toggleFormat}
@@ -512,7 +514,8 @@ function GallerySurfaceToolbar({
               )
               : <TagSearch tags={tags} allTags={allTags} onAdd={addTag} onRemove={removeTag} />
             : <span />}
-          <div className={compact ? 'flex shrink-0 items-center gap-1.5' : 'flex flex-wrap items-center gap-1.5'}>
+          {!compact && <span className="label ml-auto sm:hidden">{resultCount} {resultCount === 1 ? 'image' : 'images'}</span>}
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
             {toolbarExtras}
             {selection && (
               <TextButton active={allSelected} onClick={onSelectAll} label={allSelected ? 'Clear selection' : 'Select all'}>
@@ -616,6 +619,7 @@ function CompactFilterMenu({
     <div ref={ref} className="relative">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => onOpenChange(!open)}
         className={[
           'inline-flex h-9 items-center gap-2 border px-3 text-[11px] uppercase tracking-[0.18em] transition-colors hover:border-line-strong',
@@ -628,7 +632,7 @@ function CompactFilterMenu({
         {activeCount > 0 && <span className="text-[10px] opacity-75">{activeCount}</span>}
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+0.45rem)] z-50 grid w-[min(34rem,calc(100vw-3rem))] grid-cols-[10rem_minmax(0,1fr)] border border-line bg-surface shadow-[0_12px_40px_rgba(0,0,0,0.24)]">
+        <div className="absolute left-0 top-[calc(100%+0.45rem)] z-50 grid w-[min(30rem,calc(100vw-3rem))] grid-cols-[min(35%,10rem)_minmax(0,1fr)] border border-line bg-surface shadow-[0_12px_40px_rgba(0,0,0,0.24)]">
           <div className="border-r border-line p-1">
             {categories.map((item) => (
               <button
@@ -736,7 +740,7 @@ function CompactFilterChips({
 }) {
   const formatChips = CATEGORIES.filter((item) => formats.has(item.id));
   const hasFilters = formatChips.length > 0 || tags.length > 0 || focals.size > 0 || apertures.size > 0;
-  if (!hasFilters) return <span className="label whitespace-nowrap">No filters</span>;
+  if (!hasFilters) return null;
   return (
     <div className="flex w-max items-center gap-2 pr-2">
       {formatChips.map((item) => (
@@ -812,7 +816,7 @@ function GallerySurfaceCardInner<T extends GallerySurfaceItem>({
   return (
     <div
       className={[
-        'group relative flex flex-col border border-line transition-colors hover:border-line-strong',
+        'group relative flex min-w-0 flex-col border border-line transition-colors hover:border-line-strong',
         dragging ? 'opacity-45' : '',
       ].join(' ')}
       draggable={draggable}
@@ -834,10 +838,10 @@ function GallerySurfaceCardInner<T extends GallerySurfaceItem>({
       }}
       onDragEnd={() => cardDrag?.onDragEnd()}
     >
-      <button type="button" onClick={(event) => onOpen(item, event)} className="block w-full text-left">
+      <button type="button" aria-label={`Open ${item.title || 'photo'}, ${index + 1}`} onClick={(event) => onOpen(item, event)} className="block w-full text-left">
         <div
           ref={(el) => registerAnchor(item.id, el)}
-          className="aspect-square w-full overflow-hidden bg-faint"
+          className="relative aspect-square w-full overflow-hidden bg-faint"
           style={{ opacity: hidden ? 0 : 1 }}
         >
           {renderImage ? (
@@ -851,20 +855,20 @@ function GallerySurfaceCardInner<T extends GallerySurfaceItem>({
               className="h-full w-full object-cover grayscale transition-[filter,transform] duration-300 group-hover:grayscale-0 group-hover:scale-[1.02]"
             />
           )}
+          {cardDecorations?.(item, index)}
         </div>
       </button>
-
-      {cardDecorations?.(item, index)}
 
       {selectable && (
         <button
           type="button"
           aria-label={`Select ${item.title}`}
+          aria-pressed={selected}
           title={`Select ${item.title}`}
           onClick={(event) => onSelect(item.id, event)}
           className={[
             'absolute left-2 top-2 z-10 inline-flex h-8 min-w-8 items-center justify-center border px-2 text-[10px] uppercase tracking-[0.18em] backdrop-blur-sm transition-opacity',
-            selected ? 'border-fg bg-fg text-bg' : 'border-line bg-surface/90 text-fg opacity-0 hover:border-line-strong group-hover:opacity-100 group-focus-within:opacity-100',
+            selected ? 'border-fg bg-fg text-bg' : 'border-line bg-surface/90 text-fg lg:opacity-0 hover:border-line-strong group-hover:opacity-100 group-focus-within:opacity-100',
           ].join(' ')}
         >
           {selected ? <Check size={12} strokeWidth={1.9} /> : <Square size={12} strokeWidth={1.6} />}
@@ -889,15 +893,15 @@ function GallerySurfaceCardInner<T extends GallerySurfaceItem>({
       )}
 
       {showDetails && (
-        <button type="button" onClick={(event) => onOpen(item, event)} className="flex flex-col gap-1 border-t border-line px-3 py-2 text-left">
+        <button type="button" onClick={(event) => onOpen(item, event)} className="flex min-w-0 flex-col gap-1 border-t border-line px-2 py-2 text-left sm:px-3">
           <div className="flex items-baseline justify-between gap-2">
             <span className="truncate text-xs font-bold">{item.title}</span>
             <span className="label shrink-0">f/{item.aperture}</span>
           </div>
-          <div className="label truncate">
+          <div className="text-xs leading-snug text-muted [overflow-wrap:anywhere]">
             {item.camera} · {item.focal}mm
           </div>
-          <div className="label truncate">{formatLabel(item.formatId)}</div>
+          <div className="text-xs leading-snug text-muted [overflow-wrap:anywhere]">{formatLabel(item.formatId)}</div>
         </button>
       )}
     </div>
@@ -1029,12 +1033,13 @@ function IconButton({
     <button
       type="button"
       aria-label={label}
+      aria-pressed={active}
       title={label}
       disabled={disabled}
       onClick={onClick}
       className={[
-        'group relative flex h-9 w-9 items-center justify-center border border-line text-muted transition-colors hover:border-line-strong hover:text-fg disabled:cursor-not-allowed disabled:opacity-40',
-        active ? 'bg-fg text-bg hover:text-bg' : 'bg-transparent',
+        'group relative flex h-9 w-9 items-center justify-center border border-line transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40',
+        active ? 'bg-fg text-bg' : 'bg-transparent text-muted hover:text-fg',
       ].join(' ')}
     >
       {children}
@@ -1058,6 +1063,7 @@ function TextButton({
       type="button"
       title={label}
       aria-label={label}
+      aria-pressed={active}
       onClick={onClick}
       className={[
         'inline-flex h-9 items-center gap-2 border px-3 text-[11px] uppercase tracking-[0.18em] transition-colors',

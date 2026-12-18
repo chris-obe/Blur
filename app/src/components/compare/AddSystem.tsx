@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type Ref } from 'react';
 import { Plus } from 'lucide-react';
 import { FORMATS, getFormat, cropFactor, type Format } from '../../lib/engine';
 import {
@@ -16,14 +16,18 @@ import { useCompare, nextSystemId, type CompareSystem } from '../../store/Compar
 import { NumberField } from '../ui/NumberField';
 import { SearchSelect, type SelectOption } from '../ui/SearchSelect';
 
-type AddMode = 'kit' | 'catalog' | 'manual';
+export type AddMode = 'kit' | 'catalog' | 'manual';
 
 const shortFmt = (format: Format) => format.name.replace(/\s*\(.*?\)\s*/g, '').trim();
 
 const fieldCls =
   'border border-line bg-transparent px-2 py-1.5 text-xs outline-none focus:border-line-strong';
 
-export function AddSystem() {
+export function AddSystem({ mode, onMode, cameraPicker }: {
+  mode: AddMode;
+  onMode: (mode: AddMode) => void;
+  cameraPicker: Ref<HTMLButtonElement>;
+}) {
   const { add } = useCompare();
 
   return (
@@ -32,38 +36,30 @@ export function AddSystem() {
         <div className="text-xs font-bold uppercase tracking-wide">Select Camera</div>
       </div>
       <div className="p-4">
-        <AddSystemForm onAdd={add} />
+        <div className="space-y-2">
+          <OptionPanel
+            title="From kit"
+            active={mode === 'kit'}
+            onSelect={() => onMode('kit')}
+          >
+            <KitOption onAdd={add} />
+          </OptionPanel>
+          <OptionPanel
+            title="Camera + lens"
+            active={mode === 'catalog'}
+            onSelect={() => onMode('catalog')}
+          >
+            <CatalogOption onAdd={add} cameraPicker={cameraPicker} />
+          </OptionPanel>
+          <OptionPanel
+            title="Manual"
+            active={mode === 'manual'}
+            onSelect={() => onMode('manual')}
+          >
+            <ManualOption onAdd={add} />
+          </OptionPanel>
+        </div>
       </div>
-    </div>
-  );
-}
-
-function AddSystemForm({ onAdd }: { onAdd: (system: CompareSystem) => void }) {
-  const [mode, setMode] = useState<AddMode>('kit');
-
-  return (
-    <div className="space-y-2">
-      <OptionPanel
-        title="From kit"
-        active={mode === 'kit'}
-        onSelect={() => setMode('kit')}
-      >
-        <KitOption onAdd={onAdd} />
-      </OptionPanel>
-      <OptionPanel
-        title="Camera + lens"
-        active={mode === 'catalog'}
-        onSelect={() => setMode('catalog')}
-      >
-        <CatalogOption onAdd={onAdd} />
-      </OptionPanel>
-      <OptionPanel
-        title="Manual"
-        active={mode === 'manual'}
-        onSelect={() => setMode('manual')}
-      >
-        <ManualOption onAdd={onAdd} />
-      </OptionPanel>
     </div>
   );
 }
@@ -86,12 +82,12 @@ function OptionPanel({
         onClick={onSelect}
         aria-expanded={active}
         className={[
-          'flex h-9 w-full items-center justify-between px-3 text-left text-xs uppercase tracking-wide transition-colors',
-          active ? 'bg-faint text-fg' : 'text-muted hover:bg-faint hover:text-fg',
+          'flex h-9 w-full items-center justify-between border-l-2 px-3 text-left text-xs uppercase tracking-wide transition-colors',
+          active ? 'border-l-fg bg-faint text-fg' : 'border-l-transparent text-muted hover:bg-faint hover:text-fg',
         ].join(' ')}
       >
         <span>{title}</span>
-        <span className={['h-1.5 w-1.5 border border-current', active ? 'bg-current' : ''].join(' ')} />
+        <span className={['h-3 w-3 shrink-0 border border-current', active ? 'bg-current' : ''].join(' ')} />
       </button>
       {active && <div className="space-y-3 border-t border-line p-3">{children}</div>}
     </section>
@@ -131,7 +127,7 @@ function KitOption({ onAdd }: { onAdd: (system: CompareSystem) => void }) {
   return (
     <>
       {combos.length === 0 ? (
-        <div className="text-xs text-muted">Your kit is empty. Add saved cameras and lenses in My Kit, or use Manual.</div>
+        <div className="text-xs text-muted">No saved combinations. Choose Camera + lens or enter settings manually.</div>
       ) : (
         <LabeledControl label="Kit combination">
           <SearchSelect
@@ -144,12 +140,12 @@ function KitOption({ onAdd }: { onAdd: (system: CompareSystem) => void }) {
         </LabeledControl>
       )}
       {combo && <FocalAperture lens={combo} focal={focal} aperture={aperture} setFocal={setFocal} setAperture={setAperture} />}
-      <AddButton onClick={submit} disabled={!combo} />
+      {combos.length > 0 && <AddButton onClick={submit} disabled={!combo} />}
     </>
   );
 }
 
-function CatalogOption({ onAdd }: { onAdd: (system: CompareSystem) => void }) {
+function CatalogOption({ onAdd, cameraPicker }: { cameraPicker: Ref<HTMLButtonElement>; onAdd: (system: CompareSystem) => void }) {
   const { cameras, lenses, status } = useCatalog();
   const [cameraId, setCameraId] = useState('');
   const camera = cameras.find((item) => item.id === cameraId);
@@ -194,6 +190,7 @@ function CatalogOption({ onAdd }: { onAdd: (system: CompareSystem) => void }) {
     <>
       <LabeledControl label="Camera">
         <SearchSelect
+          triggerRef={cameraPicker}
           options={cameraOptions}
           value={cameraId}
           onChange={setCameraId}
@@ -267,7 +264,7 @@ function AddButton({ onClick, disabled }: { onClick: () => void; disabled?: bool
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="inline-flex items-center gap-2 border border-fg bg-fg px-3 py-1.5 text-xs uppercase tracking-wide text-bg transition-opacity hover:opacity-85 disabled:opacity-40"
+      className="control-target inline-flex items-center gap-2 border border-fg bg-fg px-3 py-1.5 text-xs uppercase tracking-wide text-bg transition-opacity hover:opacity-85 disabled:opacity-40"
     >
       <Plus size={14} strokeWidth={2} /> Add to compare
     </button>

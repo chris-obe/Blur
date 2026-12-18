@@ -7,6 +7,7 @@ import { subjectPresetById } from '../../lib/subjectDistance';
 import type { EmbedFieldId } from '../../lib/galleryApi';
 import type { Kit, ViewEntry } from '../../lib/types';
 import { Select } from '../ui/Select';
+import { SearchSelect } from '../ui/SearchSelect';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const DEFAULT_TARGET_FORMAT_ID = 'ff';
@@ -113,7 +114,7 @@ export function PhotoOpticsPanel({
       )}
 
       {/* capture facts — tight label/value stat grid */}
-      <div className="grid grid-cols-2 gap-px border border-line bg-line">
+      <div className="grid grid-cols-2 gap-px border border-line bg-line [&>:nth-last-child(2):nth-child(odd)]:col-span-2">
         {captureStats.map((stat) => (
           <Stat key={stat.id} label={stat.label} value={stat.value} />
         ))}
@@ -121,20 +122,16 @@ export function PhotoOpticsPanel({
         <SensorCell fmt={format} />
       </div>
 
-      <label className="flex items-center justify-between gap-2 border border-line px-3 py-2">
-        <span className="label shrink-0">Equivalent on</span>
-        <select
+      <div>
+        <div className="label mb-1">Equivalent on</div>
+        <SearchSelect
+          label="Equivalent on"
           value={targetFormat.id}
-          onChange={(event) => setTargetFormatId(event.target.value)}
-          className="min-w-0 flex-1 cursor-pointer bg-transparent text-right text-sm font-bold outline-none"
-        >
-          {GALLERY_FORMAT_OPTIONS.map((f) => (
-            <option key={f.id} value={f.id}>
-              {formatOptionLabel(f)}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setTargetFormatId}
+          options={GALLERY_FORMAT_OPTIONS.map((f) => ({ id: f.id, label: formatOptionLabel(f), maker: '' }))}
+          showMakerInTrigger={false}
+        />
+      </div>
 
       {showEquivalent && (
         <div className="border border-line-strong px-3 py-3">

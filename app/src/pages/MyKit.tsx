@@ -122,15 +122,16 @@ export function MyKit() {
         <AddCamera />
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <div className="inline-flex border border-line">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex gap-2">
           {(['mount', 'format'] as View[]).map((v) => (
             <button
               key={v}
               type="button"
+              aria-pressed={view === v}
               onClick={() => setView(v)}
               className={[
-                'px-3 py-1.5 text-xs uppercase tracking-wide transition-colors',
+                'control-target border border-line px-3 py-1.5 text-xs uppercase tracking-wide transition-colors',
                 view === v ? 'bg-fg text-bg' : 'text-muted hover:text-fg',
               ].join(' ')}
             >
@@ -144,7 +145,7 @@ export function MyKit() {
             {lenses.length === 1 ? 'lens' : 'lenses'}
           </span>
           {!empty && (
-            <button type="button" onClick={clear} className="label hover:text-fg">
+            <button type="button" onClick={clear} className="control-target label hover:text-fg">
               Clear all
             </button>
           )}

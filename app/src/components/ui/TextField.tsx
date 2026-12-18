@@ -30,7 +30,7 @@ export function TextField({ label, size = 'md', onValueChange, onChange, classNa
   if (!label) return control;
   return (
     <label className="block">
-      <span className="label mb-2 block">{label}</span>
+      <span className="label mb-1 block">{label}</span>
       {control}
     </label>
   );
@@ -59,7 +59,7 @@ export function TextArea({ label, onValueChange, onChange, className = '', ...re
   if (!label) return control;
   return (
     <label className="block">
-      <span className="label mb-2 block">{label}</span>
+      <span className="label mb-1 block">{label}</span>
       {control}
     </label>
   );

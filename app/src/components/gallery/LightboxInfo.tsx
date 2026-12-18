@@ -21,10 +21,10 @@ export function LightboxInfo({
   const navigate = useNavigate();
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 md:space-y-5">
       <div>
         <div className="text-sm font-bold">{entry.title}</div>
-        <div className="label mt-1">{entry.metaLine}</div>
+        <div className="mt-1 text-xs leading-snug text-muted [overflow-wrap:anywhere]">{entry.metaLine}</div>
       </div>
 
       {enableReactions && entry.id !== 'upload' && (
@@ -56,7 +56,7 @@ export function LightboxInfo({
               });
               navigate('/compare');
             }}
-            className="flex w-full items-center justify-center gap-2 border border-line px-3 py-2 text-xs uppercase tracking-wide transition-colors hover:border-line-strong"
+            className="control-target flex w-full items-center justify-center gap-2 border border-line px-3 py-2 text-xs uppercase tracking-wide transition-colors hover:border-line-strong"
           >
             <GitCompare size={14} strokeWidth={1.5} /> Compare this look
           </button>

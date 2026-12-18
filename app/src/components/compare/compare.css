@@ -12,7 +12,7 @@
   .compare.compare-with-examples { grid-template-columns: 21rem minmax(0, 1fr) 21rem; }
 }
 
-.compare :focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+.compare input[type=range] { background: linear-gradient(var(--control-edge), var(--control-edge)) center / 100% 4px no-repeat; }
 .compare-tools, .compare-chart-tools { container-type: inline-size; }
 /* Anchor shared dropdowns to the tool row when a trigger is near an edge. */
 .compare :is(.compare-tools, .compare-chart-tools) > .relative { position: static; }
@@ -23,8 +23,6 @@
 }
 .compare [role=tooltip] { max-width: min(16rem, 100cqw); }
 @media (max-width: 63.999rem), (pointer: coarse) {
-  .compare :is(button, input, [role=combobox]) { min-height: 44px; min-width: 44px; }
-  .compare input[type=range] { background: linear-gradient(var(--line),var(--line)) center / 100% 4px no-repeat; }
   .compare .h-9, .compare button .h-8 { min-height: 44px; }
   .compare [role=tooltip] { display: none; }
 }

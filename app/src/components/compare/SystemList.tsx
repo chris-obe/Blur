@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { cropFactor } from '../../lib/engine';
 import { COMPARE_LINE_COLORS, COMPARE_LINE_STYLES, compareLineColor, compareLineStyle } from '../../lib/compareStyles';
-import { systemLabel, useCompare, type CompareSystem } from '../../store/CompareProvider';
+import { systemLabel, systemSourceLabel, useCompare, type CompareSystem } from '../../store/CompareProvider';
 import { DashSwatch } from './BlurChart';
 import { NumberField } from '../ui/NumberField';
 import { Dropdown } from '../ui/Dropdown';
@@ -10,25 +10,19 @@ import { Tooltip } from '../ui/Tooltip';
 const slotField =
   'h-8 w-16 border border-line bg-transparent px-1.5 text-xs outline-none focus:border-line-strong';
 const readOnlyField =
-  'flex min-h-8 min-w-0 items-center border border-line px-2 text-xs';
+  'flex min-h-[var(--control-size)] min-w-0 items-center border border-line px-2 text-xs';
 
 // The systems currently plotted — lives in the Compare sidebar on desktop.
 export function SystemList() {
   const { systems, remove, update, clear } = useCompare();
 
-  if (systems.length === 0) {
-    return (
-      <div className="border border-line px-4 py-6 text-center text-xs text-muted">
-        No systems yet — add one below to plot it.
-      </div>
-    );
-  }
+  if (systems.length === 0) return null;
 
   return (
     <div className="border border-line">
       <div className="flex items-center justify-between border-b border-line px-4 py-2">
-        <span className="label">{systems.length} systems</span>
-        <button type="button" onClick={clear} className="label hover:text-fg">
+        <span className="label">{systems.length} {systems.length === 1 ? 'system' : 'systems'}</span>
+        <button type="button" onClick={clear} className="px-2 py-1.5 text-xs uppercase tracking-wide text-muted hover:text-fg">
           Clear all
         </button>
       </div>
@@ -52,7 +46,9 @@ function SystemRow({
 }) {
   const color = compareLineColor(system.lineColor, index);
   const style = compareLineStyle(system.lineStyle, index);
-  const detail = systemDetail(system);
+  const detail = system.source?.type === 'manual' ? 'Manual' : systemSourceLabel(system);
+  const crop = cropFactor(system.format).toFixed(1);
+  const formatName = system.format.id === 'ff' ? 'FF' : system.format.name.split(' (')[0];
 
   return (
     <div className="border-b border-line px-3 py-2 last:border-b-0">
@@ -63,8 +59,8 @@ function SystemRow({
           onChange={(lineColor, lineStyle) => onUpdate({ lineColor, lineStyle })}
         />
         <div className="min-w-0">
-          <div className="truncate text-xs font-bold">{systemLabel(system)}</div>
-          <div className="label mt-0.5 truncate">{detail}</div>
+          <div className="text-xs font-bold" title={systemLabel(system)}>{Math.round(system.focal)}mm ƒ/{system.aperture}</div>
+          <div className="label mt-1 truncate" title={system.context}>{detail}</div>
         </div>
         <button type="button" onClick={onRemove} aria-label={`Remove ${systemLabel(system)}`} className="flex h-8 w-8 items-center justify-center text-muted hover:text-fg">
           <Trash2 size={15} strokeWidth={1.5} />
@@ -75,7 +71,7 @@ function SystemRow({
         <div className="min-w-0">
           <div className="label mb-1">Format</div>
           <div className={readOnlyField}>
-            <span className="min-w-0 break-words">{system.format.name} · {cropFactor(system.format).toFixed(1)}x</span>
+            <span className="min-w-0 truncate" title={`${system.format.name} · ${crop}x`}>{formatName} · {crop}x</span>
           </div>
         </div>
         <label className="flex flex-col gap-1">
@@ -146,12 +142,4 @@ function StyleMenu({
       </div>
     </Dropdown>
   );
-}
-
-function systemDetail(system: CompareSystem): string {
-  const parts = system.context.split(' · ').map((part) => part.trim()).filter(Boolean);
-  if (parts.length <= 1) return system.format.name;
-  const detailParts = parts.slice(1);
-  if (/^\d+(\.\d+)?x$/i.test(detailParts[detailParts.length - 1] ?? '')) detailParts.pop();
-  return detailParts.join(' · ') || system.format.name;
 }

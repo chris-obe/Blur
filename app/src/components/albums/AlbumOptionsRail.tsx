@@ -2,7 +2,7 @@ import { memo, useState, type Dispatch, type ReactNode, type SetStateAction } fr
 import { Globe, Lock, RefreshCw, Save, Send } from 'lucide-react';
 import type { AdminGalleryPhoto, GalleryAlbum } from '../../lib/galleryApi';
 import { Button } from '../ui/Button';
-import { Select } from '../ui/Select';
+import { SearchSelect } from '../ui/SearchSelect';
 import { TextField } from '../ui/TextField';
 import { addPhotosToAlbumDraft, type AlbumDraft, type AlbumPhotoView } from './albumModel';
 
@@ -58,9 +58,9 @@ export const AlbumOptionsRail = memo(function AlbumOptionsRail({
   return (
     <aside className={className}>
       <section className="border border-line p-3">
-        <div className="label mb-3">Album options</div>
+        <div className="mb-3 border-b border-line pb-1.5 text-[11px] font-semibold uppercase tracking-wide">Album options</div>
         {showDetailsFields && (
-          <div className="mb-4 space-y-3">
+          <div className="mb-4 space-y-4">
             <TextField
               label="Title"
               value={albumDraft.title}
@@ -68,7 +68,7 @@ export const AlbumOptionsRail = memo(function AlbumOptionsRail({
               placeholder="Add a title"
             />
             <label className="block">
-              <span className="label mb-2 block">Description</span>
+              <span className="label mb-1 block">Description</span>
               <textarea
                 value={albumDraft.description}
                 onChange={(event) => setAlbumDraft((current) => ({ ...current, description: event.target.value }))}
@@ -80,7 +80,7 @@ export const AlbumOptionsRail = memo(function AlbumOptionsRail({
           </div>
         )}
         <div>
-          <span className="label mb-2 block">Visibility</span>
+          <span className="label mb-1 block">Visibility</span>
           <div className="grid grid-cols-2 gap-2">
             <VisibilityChoiceButton
               active={albumDraft.status === 'draft'}
@@ -96,7 +96,7 @@ export const AlbumOptionsRail = memo(function AlbumOptionsRail({
             />
           </div>
         </div>
-        <div className="mt-3">
+        <div className="mt-4">
           <TextField
             label="Slug"
             value={albumDraft.slug}
@@ -104,8 +104,8 @@ export const AlbumOptionsRail = memo(function AlbumOptionsRail({
             placeholder="Generated from title"
           />
         </div>
-        <label className="mt-3 block">
-          <span className="label mb-2 block">Album password</span>
+        <label className="mt-4 block">
+          <span className="label mb-1 block">Album password</span>
           <input
             type="password"
             value={albumDraft.albumPassword}
@@ -131,33 +131,36 @@ export const AlbumOptionsRail = memo(function AlbumOptionsRail({
           </div>
         </label>
         {selectedAlbumSlug && albumDraft.status === 'published' && (
-          <div className="mt-3 border border-line bg-faint px-3 py-2 text-[11px] uppercase tracking-[0.16em] text-muted">
+          <div className="mt-4 [overflow-wrap:anywhere] border border-line bg-faint px-3 py-2 text-[11px] uppercase tracking-[0.16em] text-muted">
             Public link: /g/{albumDraft.slug || selectedAlbumSlug}
           </div>
         )}
-        <div className="mt-3">
-          <Select
+        <div className="mt-4">
+          <div className="label mb-1">Cover</div>
+          <SearchSelect
             label="Cover"
+            showMakerInTrigger={false}
             value={albumDraft.coverPhotoId}
-            onValueChange={(value) => setAlbumDraft((current) => ({ ...current, coverPhotoId: value }))}
+            onChange={(value) => setAlbumDraft((current) => ({ ...current, coverPhotoId: value }))}
             options={[
-              { value: '', label: 'Auto' },
-              ...albumPhotos.map((photo) => ({ value: photo.id, label: photo.title })),
+              { id: '', label: 'Auto', maker: '' },
+              ...albumPhotos.map((photo) => ({ id: photo.id, label: photo.title, maker: '' })),
             ]}
           />
         </div>
         {availablePhotos.length > 0 && (
-          <div className="mt-3">
-            <span className="label mb-2 block">Add existing photo</span>
+          <div className="mt-4">
+            <span className="label mb-1 block">Add existing photo</span>
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
-                <Select
+                <SearchSelect
+                  showMakerInTrigger={false}
                   value={existingPhotoId}
-                  onValueChange={setExistingPhotoId}
-                  aria-label="Add existing photo"
+                  onChange={setExistingPhotoId}
+                  label="Add existing photo"
                   options={[
-                    { value: '', label: 'Choose' },
-                    ...availablePhotos.map((photo) => ({ value: photo.id, label: photo.title })),
+                    { id: '', label: 'Choose', maker: '' },
+                    ...availablePhotos.map((photo) => ({ id: photo.id, label: photo.title, maker: '' })),
                   ]}
                 />
               </div>
@@ -168,7 +171,7 @@ export const AlbumOptionsRail = memo(function AlbumOptionsRail({
       </section>
 
       <section className="border border-line p-3">
-        <div className="label mb-3">Actions</div>
+        <div className="mb-3 border-b border-line pb-1.5 text-[11px] font-semibold uppercase tracking-wide">Actions</div>
         <div className="space-y-2">
           <Button variant="solid" className="w-full" onClick={() => void saveAlbum()} disabled={busy || !albumDraft.title.trim()}>
             <Save size={14} strokeWidth={1.5} />
@@ -212,6 +215,7 @@ function VisibilityChoiceButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={[
         'inline-flex h-9 items-center justify-center gap-2 border px-3 text-[11px] uppercase tracking-[0.18em] transition-colors',
         active ? 'border-fg bg-fg text-bg' : 'border-line text-fg hover:border-line-strong',

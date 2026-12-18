@@ -34,14 +34,14 @@ export function AlbumDropZone({
       className={[
         'border border-dashed transition-colors',
         dragging ? 'border-fg bg-faint' : 'border-line',
-        empty ? 'flex min-h-[18rem] flex-col items-center justify-center p-8 text-center' : 'flex items-center justify-between gap-3 p-4',
+        empty ? 'flex min-h-[18rem] flex-col items-center justify-center p-8 text-center' : 'flex flex-wrap items-center justify-between gap-3 p-4',
       ].join(' ')}
     >
-      <div className={empty ? '' : 'min-w-0'}>
+      <div className={empty ? '' : 'min-w-0 flex-1 basis-48'}>
         <ImagePlus size={empty ? 30 : 18} strokeWidth={1.4} className={empty ? 'mx-auto mb-4' : 'mb-2'} />
         <div className="text-sm font-bold">{empty ? 'Drop photos into this album' : 'Add more photos'}</div>
         <div className="mt-1 text-xs text-muted">
-          Bulk upload is attached to this album. Images are compressed before Cloudflare storage.
+          Uploads stay in your private library until you save them to this album.
         </div>
       </div>
       <Button onClick={onChoose} disabled={busy} className={empty ? 'mt-5' : 'shrink-0'}>

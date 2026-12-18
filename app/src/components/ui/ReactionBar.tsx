@@ -48,7 +48,7 @@ function OptionButton({
       }}
       className={[
         'inline-flex shrink-0 items-center justify-center border transition-colors',
-        big ? 'h-9 w-11' : 'h-7 w-8',
+        big ? 'h-11 w-11' : 'h-8 w-8',
         active ? 'border-fg bg-fg text-bg' : 'border-line bg-surface text-fg hover:border-line-strong',
       ].join(' ')}
     >
@@ -91,13 +91,13 @@ export function ReactionBar({ photoId, mode, className = '' }: Props) {
   const activeOption = OPTIONS.find((o) => o.id === value);
   return (
     <div className={['relative flex items-center justify-end', className].join(' ')}>
-      <div className="flex gap-1 opacity-0 transition-opacity duration-150 pointer-events-none group-hover:pointer-events-auto group-hover:opacity-100">
+      <div className="hidden gap-2 opacity-0 lg:flex group-focus-within:opacity-100 transition-opacity duration-150 pointer-events-none group-hover:pointer-events-auto group-hover:opacity-100">
         {OPTIONS.map((o) => (
           <OptionButton key={o.id} option={o} active={value === o.id} big={false} onClick={() => choose(o.id)} />
         ))}
       </div>
       {activeOption && (
-        <span className="pointer-events-none absolute right-0 inline-flex h-7 w-8 items-center justify-center border border-fg bg-fg text-bg transition-opacity duration-150 group-hover:opacity-0">
+        <span className="pointer-events-none absolute right-0 inline-flex h-7 w-8 items-center justify-center border border-fg bg-fg text-bg transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0">
           {activeOption.render(14)}
         </span>
       )}

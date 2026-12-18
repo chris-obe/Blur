@@ -4,12 +4,21 @@ import { backgroundDistanceRangeForSubjectWidth, type BackgroundDistanceRange } 
 import { useCompare } from '../../store/CompareProvider';
 import { BlurChart } from './BlurChart';
 import { SubjectControl } from './SubjectControl';
-import { AddSystem } from './AddSystem';
+import { AddSystem, type AddMode } from './AddSystem';
 import { SystemList } from './SystemList';
 import { CompareGalleryExamples, CompareGalleryExamplesToggle } from './CompareGalleryExamples';
 
 export function ComparePage() {
   const { systems, subjectWidthM, setSubjectWidthM, focusOverrideM, setFocusOverrideM } = useCompare();
+  const [mode, setMode] = useState<AddMode>('kit');
+  const cameraPicker = useRef<HTMLButtonElement>(null);
+  const chooseCamera = () => {
+    setMode('catalog');
+    requestAnimationFrame(() => {
+      cameraPicker.current?.focus({ preventScroll: true });
+      cameraPicker.current?.scrollIntoView({ block: 'center' });
+    });
+  };
   const examplesToggle = useRef<HTMLButtonElement | null>(null);
   const [examplesOpen, setExamplesOpen] = useState(false);
   const [customBackgroundRange, setCustomBackgroundRange] = useState<BackgroundDistanceRange | null>(null);
@@ -40,8 +49,9 @@ export function ComparePage() {
           />
         </SubjectControl>
 
-        <div className="h-[clamp(24rem,52dvh,40rem)] lg:grow">
+        <div className={systems.length ? 'h-[clamp(24rem,52dvh,40rem)] lg:grow' : 'min-h-44'}>
           <BlurChart
+            onChooseCamera={chooseCamera}
             systems={systems}
             subjectWidthM={subjectWidthM}
             focusOverrideM={focusOverrideM}
@@ -71,7 +81,7 @@ export function ComparePage() {
       {/* Controls: a left sidebar on desktop, stacked below the chart on mobile */}
       <aside className="compare-systems order-3 min-w-0 border-line lg:order-1 lg:border-r">
         <div className="space-y-4 p-4 lg:p-5">
-          <AddSystem />
+          <AddSystem mode={mode} onMode={setMode} cameraPicker={cameraPicker} />
           <SystemList />
         </div>
       </aside>

@@ -135,8 +135,8 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
         onClick={doClose}
       />
 
-      <div className="pointer-events-none fixed inset-0 z-50 flex flex-col md:flex-row">
-        <div className="relative flex min-h-0 flex-1 p-4 md:p-10">
+      <div className="pointer-events-none fixed inset-0 z-50 flex flex-col pt-12 md:flex-row md:pt-0">
+        <div className="relative flex h-[46dvh] min-h-0 shrink-0 p-3 md:h-auto md:flex-1 md:p-10">
           {many && (
             <NavButton side="left" onClick={() => go(-1)}>
               <ChevronLeft size={22} strokeWidth={1.5} />
@@ -178,9 +178,9 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
         <div
           ref={panelRef}
           style={{ opacity: reduce ? 1 : 0 }}
-          className="pointer-events-auto flex max-h-[46vh] w-full shrink-0 flex-col border-t border-line bg-surface md:max-h-none md:w-[400px] md:border-l md:border-t-0 xl:w-[420px]"
+          className="pointer-events-auto flex min-h-0 w-full flex-1 flex-col border-t border-line bg-surface md:w-[400px] md:flex-none md:border-l md:border-t-0 xl:w-[420px]"
         >
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-5">
+          <div className="absolute inset-x-0 top-0 flex h-12 shrink-0 items-center justify-between border-b border-line bg-surface px-4 md:static md:h-14 md:px-5">
             <span aria-live="polite" className="label tabular-nums">
               {index + 1} / {entries.length}
             </span>
@@ -188,7 +188,7 @@ export function PhotoLightbox<T extends PhotoLightboxEntry>({
               <X size={16} strokeWidth={1.5} />
             </button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-5">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
             {renderInfo(current, { index, count: entries.length, close: doClose })}
           </div>
         </div>

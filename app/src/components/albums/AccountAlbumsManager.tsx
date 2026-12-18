@@ -736,7 +736,7 @@ function AlbumViewModeSwitch({
   onEdit: () => void;
 }) {
   return (
-    <div className="flex border border-line">
+    <div className="flex gap-2">
       <ActionIconButton label="View album" active={mode === 'view'} onClick={onView}>
         <Eye size={14} strokeWidth={1.5} />
       </ActionIconButton>
@@ -820,7 +820,7 @@ function AlbumEditorModeSwitch({
     <div
       aria-hidden={!visible}
       className={[
-        'flex border border-line transition-opacity',
+        'flex gap-2 transition-opacity',
         visible ? 'opacity-100' : 'invisible pointer-events-none opacity-0',
       ].join(' ')}
     >
@@ -1210,11 +1210,11 @@ function AlbumViewer({
     if (!editing || editorSurface !== 'photos') return undefined;
     return (photo: AlbumPhotoView, index: number) => (
       <>
-        <div className="absolute bottom-2 left-2 z-10 border border-line bg-surface/90 px-1.5 py-1 text-[10px] uppercase tracking-wide">
+        <div className="pointer-events-none absolute bottom-2 left-2 z-10 border border-line bg-surface/90 px-1.5 py-1 text-[10px] uppercase tracking-wide">
           {String(index + 1).padStart(2, '0')}
         </div>
         {albumDraft.coverPhotoId === photo.id && (
-          <div className="absolute bottom-2 right-2 z-10 border border-line bg-surface/90 px-1.5 py-1 text-[10px] uppercase tracking-wide">
+          <div className="pointer-events-none absolute bottom-2 right-2 z-10 border border-line bg-surface/90 px-1.5 py-1 text-[10px] uppercase tracking-wide">
             Cover
           </div>
         )}
@@ -1329,7 +1329,7 @@ function AlbumViewer({
     <>
       {mediaHealthSlot}
       {editing && editorSurface === 'photos' && (
-        <div className="px-6 pt-6">
+        <div className="pt-3 xl:px-4">
           <AlbumDropZone
             empty={albumPhotos.length === 0}
             busy={busy}
@@ -1372,8 +1372,11 @@ function AlbumViewer({
 
   useEffect(() => {
     if (!selectedAlbum) return;
-    setAlbumRailOpen(editing);
-    setOptionsRailOpen(editing);
+    // The stacked layout keeps photos close to the controls. The desktop
+    // workspace has dedicated room for both open rails.
+    const showRails = editing && window.matchMedia('(min-width: 80rem)').matches;
+    setAlbumRailOpen(showRails);
+    setOptionsRailOpen(showRails);
   }, [editing, selectedAlbum]);
 
   if (isNewRoute) return manager;
@@ -1425,7 +1428,7 @@ function AlbumViewer({
     ) : undefined;
 
     return (
-      <div className="flex h-full min-h-0 flex-col gap-5">
+      <div className="album-detail flex min-h-0 flex-col gap-3 xl:h-full xl:gap-5">
         <input
           ref={fileInputRef}
           type="file"
@@ -1436,22 +1439,22 @@ function AlbumViewer({
         />
         {error && <ErrorBanner message={error} />}
         {progress && <UploadProgress progress={progress} />}
-        <div className="shrink-0 space-y-4 border-b border-line pb-4">
+        <div className="shrink-0 space-y-2 border-b border-line pb-3 xl:max-h-[30dvh] xl:overflow-y-auto xl:pb-5">
           <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-muted">
             <button
               type="button"
               onClick={goToAlbums}
-              className="transition-colors hover:text-fg"
+              className="min-h-11 text-xs transition-colors hover:text-fg lg:min-h-8"
               title="Back to albums"
             >
               ALBUMS
             </button>
-            <ChevronRight size={12} strokeWidth={1.5} />
-            <span className="text-fg">{headerTitle.toUpperCase()}</span>
+            <ChevronRight size={12} strokeWidth={1.5} className="hidden sm:block" />
+            <span className="hidden min-w-0 [overflow-wrap:anywhere] text-fg sm:inline">{headerTitle.toUpperCase()}</span>
           </div>
 
-          <div className="flex min-w-0 items-center gap-4">
-            <h3 className="min-w-0 truncate text-3xl font-bold tracking-tight">{headerTitle}</h3>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-4">
+            <h3 className="min-w-0 basis-full [overflow-wrap:anywhere] text-2xl font-bold tracking-tight sm:basis-auto sm:text-3xl">{headerTitle}</h3>
             <div className="h-px min-w-6 flex-1 bg-line" />
             <div className="flex shrink-0 items-center gap-2">
               <AlbumEditorModeSwitch
@@ -1467,12 +1470,12 @@ function AlbumViewer({
             </div>
           </div>
 
-          {headerDescription && <p className="max-w-3xl text-sm text-muted">{headerDescription}</p>}
+          {headerDescription && <p className="max-w-3xl [overflow-wrap:anywhere] text-sm text-muted">{headerDescription}</p>}
         </div>
 
         <div
           className={[
-            'grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] xl:grid-cols-[var(--album-detail-columns)] xl:overflow-hidden',
+            'grid min-h-0 grid-cols-1 gap-3 xl:flex-1 xl:gap-4 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] xl:grid-cols-[var(--album-detail-columns)] xl:overflow-hidden',
           ].join(' ')}
           style={{ '--album-detail-columns': gridColumns } as CSSProperties}
         >
@@ -1486,7 +1489,7 @@ function AlbumViewer({
             />
           </AlbumDetailRail>
 
-          <div className="min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]">
+          <div className="order-last min-w-0 xl:order-none xl:min-h-0 xl:overflow-y-auto xl:[scrollbar-gutter:stable]">
             <GallerySurface
               items={detailItems}
               enableReactions={false}

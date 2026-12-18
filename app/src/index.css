@@ -39,6 +39,7 @@
   --muted: #6b6b6b;
   --faint: #f4f4f4;
   --line: #e5e5e5;
+  --control-edge: #838383;
   --line-strong: #0a0a0a;
 }
 
@@ -49,6 +50,7 @@
   --muted: #8a8a8a;
   --faint: #161616;
   --line: #242424;
+  --control-edge: #707070;
   --line-strong: #fafafa;
 }
 
@@ -73,17 +75,17 @@ body {
 
 /* Uppercase micro-label used across the UI */
 .label {
-  font-size: 10px;
-  line-height: 1;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  line-height: 1.35;
+  letter-spacing: 0.065em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
 /* Inline variant of .label for text inside flowing rows (keeps line-height) */
 .micro-label {
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  letter-spacing: 0.065em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -155,7 +157,33 @@ body {
 }
 
 body:has(dialog[open]) { overflow: hidden; }
-:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+:is(button, a, input, textarea, select, [tabindex]):focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
+}
+
+/* Give controls their own edge colour. Decorative separators stay subtle. */
+:root { --control-size: 32px; }
+@media (width < 64rem), (pointer: coarse) {
+  :root { --control-size: 44px; }
+}
+.control-target,
+.album-detail :is(button, input, select),
+.compare :is(button, input, [role=combobox]) {
+  min-height: var(--control-size);
+  min-width: var(--control-size);
+}
+:is(input, textarea, select, button[aria-expanded], button[aria-pressed], button[aria-label], .control-target).border-line:not(:focus-visible, :hover) {
+  border-color: var(--control-edge);
+}
+.control-target,
+.compare-systems input {
+  min-height: max(36px, var(--control-size));
+}
+:is(.control-target, .album-detail button, .compare button):disabled {
+  background: var(--faint);
+  border-color: var(--control-edge);
+  color: var(--muted);
+  opacity: 1;
+  cursor: not-allowed;
 }

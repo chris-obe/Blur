@@ -172,7 +172,7 @@ function Inner({
           showContext,
         );
   const cursorPlotX = cursor == null ? null : xScale(cursor);
-  const summaryReadoutTop = showDepthBands ? MARGIN.top + 24 : 8;
+  const summaryReadoutTop = showDepthBands ? MARGIN.top + 32 : 8;
   const cursorDepthBand = cursor == null ? null : depthBandForDistance(cursor);
   const summaryDistanceBadge =
     cursor == null || cursorPlotX == null || cursorDepthBand == null || readoutMode !== 'fixed'
@@ -381,7 +381,7 @@ function Inner({
       )}
 
       {showContext && cursor == null && (
-        <div className="pointer-events-none absolute bottom-8 left-12 right-4 flex flex-wrap gap-2">
+        <div className="pointer-events-none absolute left-12 right-4 flex flex-wrap gap-2" style={{ top: summaryReadoutTop + 32 }}>
           {series.map((s) => (
             <div key={s.id} className="flex max-w-full items-center gap-2 border border-line bg-bg/90 px-2 py-1 text-xs">
               <DashSwatch color={s.stroke} dash={s.dash} />
@@ -563,11 +563,13 @@ function seriesFocusDistance(system: CompareSystem, subjectWidthM: number, focus
 }
 
 export function BlurChart({
+  onChooseCamera,
   systems,
   subjectWidthM,
   focusOverrideM,
   backgroundRange = DEFAULT_BACKGROUND_DISTANCE_RANGE,
 }: {
+  onChooseCamera: () => void;
   systems: CompareSystem[];
   subjectWidthM: number;
   focusOverrideM: number | null;
@@ -625,7 +627,7 @@ export function BlurChart({
   };
 
   return (
-    <div className="flex h-full min-h-[360px] w-full flex-col border border-line">
+    <div className={`flex h-full w-full flex-col border border-line ${systems.length ? 'min-h-[360px]' : 'min-h-44'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
         <div>
           <div className="text-xs font-bold uppercase tracking-wide">Blur / background</div>
@@ -652,8 +654,11 @@ export function BlurChart({
         )}
       </div>
       {systems.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center text-xs text-muted">
-          Add a system to plot its background blur.
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-5 text-center text-sm">
+          <p>Choose a camera and lens or enter settings manually to plot background blur.</p>
+          <button type="button" className="bg-fg px-4 py-2 text-xs font-bold text-bg hover:opacity-85" onClick={onChooseCamera}>
+            Choose camera and lens
+          </button>
         </div>
       ) : (
         <div className="relative min-h-0 flex-1">

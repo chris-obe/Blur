@@ -12,7 +12,7 @@ export function BottomNav() {
   );
 
   return (
-    <nav className="flex shrink-0 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav className="flex shrink-0 overflow-x-auto border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
       {items.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
@@ -20,13 +20,13 @@ export function BottomNav() {
           end={end}
           className={({ isActive }) =>
             [
-              'flex flex-1 flex-col items-center justify-center gap-1 py-2 transition-colors',
+              'flex min-w-fit flex-1 flex-col items-center justify-center gap-1 py-2 transition-colors',
               isActive ? 'bg-fg text-bg' : 'text-muted hover:text-fg',
             ].join(' ')
           }
         >
           <Icon size={18} strokeWidth={1.5} />
-          <span className="text-[10px] uppercase tracking-wide">{label}</span>
+          <span className="text-[11px] leading-snug min-[460px]:uppercase min-[460px]:tracking-wide">{label}</span>
         </NavLink>
       ))}
     </nav>

@@ -48,19 +48,19 @@ export function AddCamera() {
   const count = selected.size;
   return (
     <div className="space-y-3 border border-line p-4">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1">
           <span className="label">Camera {status === 'loading' && '· loading catalog'}</span>
           <SearchSelect options={cameraOptions} value={camId} onChange={onCam} placeholder="Search cameras…" />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="label">Lenses ({compatible.length} compatible)</span>
+          <span className="label">Lenses · {compatible.length}</span>
           <LensMultiSelect
             lenses={compatible}
             ownedCatalogIds={ownedOnMount}
             value={selected}
             onChange={setSelected}
-            placeholder="Optional — pick lenses"
+            placeholder="Choose lenses (optional)"
           />
         </label>
       </div>
@@ -68,7 +68,7 @@ export function AddCamera() {
         type="button"
         onClick={commit}
         disabled={alreadyOwnCamera && count === 0}
-        className="inline-flex items-center gap-2 border border-fg bg-fg px-3 py-1.5 text-xs uppercase tracking-wide text-bg transition-opacity hover:opacity-85 disabled:opacity-40"
+        className="control-target inline-flex items-center gap-2 border border-fg bg-fg px-3 py-1.5 text-xs uppercase tracking-wide text-bg transition-opacity hover:opacity-85 disabled:opacity-40"
       >
         <Plus size={14} strokeWidth={2} />
         {alreadyOwnCamera ? `Add ${count} lens${count === 1 ? '' : 'es'}` : `Add camera${count ? ` + ${count} lens${count === 1 ? '' : 'es'}` : ''}`}

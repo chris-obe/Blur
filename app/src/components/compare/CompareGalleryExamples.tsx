@@ -126,7 +126,7 @@ function SubjectPresetRail({ value, onChange }: { value: number; onChange: (widt
           <div className="text-xs font-bold uppercase tracking-wide">Subject preset</div>
           <div className="label mt-1">Filters examples and updates Compare.</div>
         </div>
-        <div className="text-xs font-bold tabular-nums">{selected?.label ?? `${value.toFixed(1)} m`}</div>
+        <div className="shrink-0 text-xs font-bold tabular-nums">{selected?.label ?? `${value.toFixed(1)} m`}</div>
       </div>
       <input
         type="range"
@@ -140,7 +140,7 @@ function SubjectPresetRail({ value, onChange }: { value: number; onChange: (widt
         className="h-1 w-full cursor-pointer appearance-none bg-line"
         style={{ accentColor: 'var(--fg)' }}
       />
-      <div className="mt-3 grid grid-cols-5 gap-1">
+      <div className="mt-2 grid grid-cols-5 gap-2">
         {SUBJECT_DISTANCE_PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -265,7 +265,7 @@ export function CompareGalleryExamplesToggle({
   onToggle: (button: HTMLButtonElement) => void;
 }) {
   return (
-    <Tooltip tip="compareExamples" side="bottom" align="end">
+    <Tooltip tip="compareExamples" className={open ? '[&_[role=tooltip]]:hidden' : undefined} side="bottom" align="end">
       <Button type="button" variant={open ? 'solid' : 'ghost'} onClick={(event) => onToggle(event.currentTarget)} aria-label="Gallery examples" aria-pressed={open} className="h-9 px-2.5">
         <Image size={14} strokeWidth={1.5} />
         Examples

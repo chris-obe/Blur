@@ -179,12 +179,13 @@ export function ActionIconButton({
     <button
       type="button"
       aria-label={label}
+      aria-pressed={active}
       title={label}
       disabled={disabled}
       onClick={onClick}
       className={[
-        'group relative flex h-9 w-9 items-center justify-center border-line text-muted transition-colors hover:text-fg disabled:cursor-not-allowed disabled:opacity-40',
-        active ? 'bg-fg text-bg hover:text-bg' : 'bg-transparent',
+        'group relative flex h-9 w-9 items-center justify-center border border-line transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+        active ? 'bg-fg text-bg' : 'bg-transparent text-muted hover:text-fg',
       ].join(' ')}
     >
       {children}
@@ -237,6 +238,7 @@ export function SelectionPill({
     <button
       type="button"
       aria-label={label}
+      aria-pressed={selected}
       title={label}
       onClick={onClick}
       className={[

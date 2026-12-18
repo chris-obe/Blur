@@ -6,7 +6,7 @@ export function BrandMark({ className = '' }: { className?: string }) {
     <Link
       to="/"
       aria-label="blur — home"
-      className={['brand-rack text-lg font-bold tracking-tight text-fg', className].join(' ')}
+      className={['brand-rack inline-flex min-h-11 min-w-11 items-center text-lg lg:min-h-9 lg:min-w-9 font-bold tracking-tight text-fg', className].join(' ')}
     >
       blur
     </Link>
