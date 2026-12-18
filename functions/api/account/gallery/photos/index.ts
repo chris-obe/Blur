@@ -149,17 +149,17 @@ async function storeThumb(env: Env, form: FormData, objectKey: string): Promise<
   return thumbObjectKey;
 }
 
-function numberOrNull(value: FormDataEntryValue | null) {
+function numberOrNull(value: string | File | null) {
   if (value == null || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
 
-function numberOrDefault(value: FormDataEntryValue | null, fallback: number) {
+function numberOrDefault(value: string | File | null, fallback: number) {
   return numberOrNull(value) ?? fallback;
 }
 
-function stringOrNull(value: FormDataEntryValue | null) {
+function stringOrNull(value: string | File | null) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed ? trimmed : null;

@@ -119,7 +119,7 @@ export function parseTags(value: string | null | undefined): string[] {
   }
 }
 
-export function normalizeTags(value: FormDataEntryValue | string[] | null): string[] {
+export function normalizeTags(value: string | File | string[] | null): string[] {
   const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [];
   return [...new Set(raw.map((tag) => tag.trim().toLowerCase().replace(/\s+/g, ' ')).filter(Boolean))];
 }

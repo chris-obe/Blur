@@ -59,8 +59,8 @@ export async function findMissingGalleryTags(env: GalleryTagEnv, labels: string[
 export function tagError(error: unknown) {
   if (error instanceof Response) return error;
   if (error instanceof Error) {
-    const status = typeof (error as { statusCode?: unknown }).statusCode === 'number'
-      ? (error as { statusCode: number }).statusCode
+    const status = 'statusCode' in error && typeof error.statusCode === 'number'
+      ? error.statusCode
       : 500;
     return json({ error: error.message }, { status });
   }

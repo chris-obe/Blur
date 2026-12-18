@@ -76,9 +76,9 @@ export function cleanAlbumSlug(value: unknown, fallbackTitle = ''): string {
   return cleanId(raw);
 }
 
-export function albumFromRow(
+export function albumFromRow<T>(
   row: GalleryAlbumRow,
-  photos: unknown[] = [],
+  photos: T[] = [],
   options: { coverPhotoId?: string | null; includeOwnerSub?: boolean } = {},
 ) {
   return {
@@ -141,9 +141,9 @@ export async function adminAlbumWithPhotos(env: GalleryEnv, row: GalleryAlbumRow
 // ---- Batch album loaders (list endpoints) --------------------------------
 // Listing albums one-by-one is an N+1: one photos query per album. These load
 // the photos for a whole album page in chunked IN-list queries and group in
-// code, so query count stays constant as album count grows.
+// code, with one query per chunk.
 
-const ALBUM_SLUG_CHUNK = 100;
+const ALBUM_SLUG_CHUNK = 99; // Reserve one D1 parameter for the owner.
 
 interface GroupedAlbumPhotoRow extends JoinedAlbumPhotoRow {
   group_album_slug: string;
@@ -218,51 +218,6 @@ export async function albumContainsVisiblePhoto(env: GalleryEnv, slug: string, p
   return !!row;
 }
 
-export async function replaceAlbumPhotos(
-  env: GalleryEnv,
-  slug: string,
-  photos: GalleryAlbumPhotoInput[],
-  options: { ownerSub?: string; approvedOnly?: boolean } = { approvedOnly: true },
-) {
-  const now = new Date().toISOString();
-  const normalized = photos
-    .map((photo) => ({
-      photoId: String(photo.photoId).trim(),
-      caption: stringOrNull(photo.caption),
-      visibility: albumPhotoVisibilityValue(photo.visibility),
-    }))
-    .filter((photo) => photo.photoId);
-
-  await env.GALLERY_DB.prepare('DELETE FROM gallery_album_photos WHERE album_slug = ?').bind(slug).run();
-  if (normalized.length === 0) return;
-
-  // Validate membership eligibility in chunked IN-list queries (2 per 100
-  // photos) instead of one SELECT per photo, then insert via D1 batch.
-  const ownerScoped = options.approvedOnly === false && options.ownerSub;
-  const validIds = new Set<string>();
-  const ids = normalized.map((photo) => photo.photoId);
-  for (let start = 0; start < ids.length; start += ALBUM_SLUG_CHUNK) {
-    const chunk = ids.slice(start, start + ALBUM_SLUG_CHUNK);
-    const placeholders = chunk.map(() => '?').join(', ');
-    const query = ownerScoped
-      ? `SELECT id FROM gallery_photos WHERE id IN (${placeholders}) AND submitted_by = ?`
-      : `SELECT id FROM gallery_photos WHERE id IN (${placeholders}) AND gallery_status = 'approved'`;
-    const binds = ownerScoped ? [...chunk, options.ownerSub as string] : chunk;
-    const rows = await env.GALLERY_DB.prepare(query).bind(...binds).all<{ id: string }>();
-    for (const row of rows.results ?? []) validIds.add(row.id);
-  }
-
-  const insert = env.GALLERY_DB.prepare(
-    `INSERT INTO gallery_album_photos (album_slug, photo_id, sort_order, caption, visibility, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  );
-  const statements = normalized
-    .map((photo, index) => ({ photo, index }))
-    .filter(({ photo }) => validIds.has(photo.photoId))
-    .map(({ photo, index }) => insert.bind(slug, photo.photoId, index, photo.caption, photo.visibility, now, now));
-  if (statements.length > 0) await env.GALLERY_DB.batch(statements);
-}
-
 export async function ownedAlbumWithPhotos(env: GalleryEnv, slug: string, ownerSub: string) {
   const row = await env.GALLERY_DB.prepare('SELECT * FROM gallery_albums WHERE slug = ? AND owner_sub = ?')
     .bind(slug, ownerSub)
@@ -287,23 +242,6 @@ export async function ownedAlbumPhotos(env: GalleryEnv, slug: string, ownerSub: 
     .bind(slug, ownerSub)
     .all<JoinedAlbumPhotoRow>();
   return (rows.results ?? []).map((photo) => albumPhotoFromJoinedRow(photo, { admin: true }));
-}
-
-export function normalizePhotoInputs(value: unknown): GalleryAlbumPhotoInput[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item): GalleryAlbumPhotoInput | null => {
-      if (typeof item === 'string') return { photoId: item };
-      if (typeof item === 'object' && item != null && 'photoId' in item) {
-        return {
-          photoId: String((item as { photoId: unknown }).photoId),
-          caption: typeof (item as { caption?: unknown }).caption === 'string' ? (item as { caption: string }).caption : null,
-          visibility: albumPhotoVisibilityValue((item as { visibility?: unknown }).visibility),
-        };
-      }
-      return null;
-    })
-    .filter((item): item is GalleryAlbumPhotoInput => !!item);
 }
 
 export function ownerNameForIdentity(identity: { name?: string; email?: string; sub: string }) {
@@ -443,10 +381,6 @@ function albumPhotoSrc(albumSlug: string, photoId: string, accessToken?: string 
 
 function albumPhotoVisibilityValue(value: unknown): GalleryAlbumPhotoVisibility {
   return value === 'hidden' ? 'hidden' : 'visible';
-}
-
-function stringOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
 function cleanPublicOwnerName(value?: string | null) {

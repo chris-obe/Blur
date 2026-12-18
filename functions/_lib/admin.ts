@@ -24,8 +24,10 @@ interface JwtPayload {
   sub?: string;
 }
 
+type SigningKey = JsonWebKey & { kid?: string };
+
 interface JwksResponse {
-  keys?: JsonWebKey[];
+  keys?: SigningKey[];
 }
 
 export interface AdminIdentity {
@@ -35,7 +37,7 @@ export interface AdminIdentity {
   permissions: string[];
 }
 
-const JWKS_CACHE = new Map<string, { expires: number; keys: JsonWebKey[] }>();
+const JWKS_CACHE = new Map<string, { expires: number; keys: SigningKey[] }>();
 const JWKS_CACHE_MS = 10 * 60 * 1000;
 
 export async function requireAdminRequest(request: Request, env: AdminEnv): Promise<Response | null> {
@@ -175,7 +177,7 @@ async function verifyAuth0Jwt(token: string, env: AdminEnv): Promise<JwtPayload>
   return payload;
 }
 
-async function getJwks(issuer: string): Promise<JsonWebKey[]> {
+async function getJwks(issuer: string): Promise<SigningKey[]> {
   const cached = JWKS_CACHE.get(issuer);
   if (cached && cached.expires > Date.now()) return cached.keys;
 

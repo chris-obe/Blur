@@ -35,7 +35,7 @@ export async function auth0ManagementRequest<T>(
   });
 
   if (!res.ok) {
-    const body = await res.json().catch(() => null);
+    const body = await res.json<{ message?: unknown }>().catch(() => null);
     const message = typeof body?.message === 'string' ? body.message : 'Auth0 Management API request failed';
     throw httpError(res.status, message);
   }
